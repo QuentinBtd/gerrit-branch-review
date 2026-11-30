@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.8.2](https://github.com/QuentinBtd/gerrit-branch-review/compare/v0.8.1...v0.8.2) (2026-11-30)
+
+
+### Bug Fixes
+
+* **deps:** update dependency markdownlint-cli2 to v0.24.1 ([cc68004](https://github.com/QuentinBtd/gerrit-branch-review/commit/cc680045418662ccde95bbac9b6f51d3057a86a3))
+* **deps:** update dependency markdownlint-cli2 to v0.24.1 ([59aded4](https://github.com/QuentinBtd/gerrit-branch-review/commit/59aded4570c0bd590af5c45e75c02d7a7c2c8023))
+* **gerrit:** update gerrit 3.12 to v3.12.12 ([3393ae2](https://github.com/QuentinBtd/gerrit-branch-review/commit/3393ae23715838d31d796b203650b241fa34f280))
+* **gerrit:** update gerrit 3.12 to v3.12.12 ([9636187](https://github.com/QuentinBtd/gerrit-branch-review/commit/963618711d2bdf5ad7f962cfaa2985223c11b6c9))
+* **gerrit:** update gerrit 3.13 to v3.13.11 ([d975d28](https://github.com/QuentinBtd/gerrit-branch-review/commit/d975d28b07b305da5efff842b5dc464c119ab7dc))
+* **gerrit:** update gerrit 3.13 to v3.13.11 ([80b841c](https://github.com/QuentinBtd/gerrit-branch-review/commit/80b841cbd4631590a2bd1f3a83d5888d9756b0fa))
+* **gerrit:** update gerrit 3.14 to v3.14.6 ([83d7eda](https://github.com/QuentinBtd/gerrit-branch-review/commit/83d7edaa766c647af977fc51ba782d8bbcbd3b2a))
+* **gerrit:** update gerrit 3.14 to v3.14.6 ([e180147](https://github.com/QuentinBtd/gerrit-branch-review/commit/e180147678412ad3ee6dbdf700f9a72a6502d2c5))
+
 ## [0.8.1](https://github.com/QuentinBtd/gerrit-branch-review/compare/v0.8.0...v0.8.1) (2026-11-21)
 
 
