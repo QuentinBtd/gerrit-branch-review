@@ -35,8 +35,8 @@ PREFIX = "/r"  # Exercise canonical URLs below a path prefix.
 PASSWORD = "secret-" + uuid.uuid4().hex[:12]
 # Browser for the UI check; integration/ui/package-lock.json pins playwright-core to the same version.
 PLAYWRIGHT_IMAGE = (
-    "mcr.microsoft.com/playwright:v1.64.1-noble"
-    "@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f"
+    "mcr.microsoft.com/playwright:v1.65.1-noble"
+    "@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579"
 )
 
 

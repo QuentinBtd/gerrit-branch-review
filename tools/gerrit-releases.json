@@ -1,28 +1,28 @@
 {
   "series": {
     "3.12": {
-      "version": "3.12.11",
-      "tagCommit": "748845aa72968f6a851ee250fcbdd191ca99f857",
-      "pluginApiSha256": "3c66ba2785a976b09a101d452ff7c86333a0c6b9e98374e73d2105717e03880c",
-      "acceptanceFrameworkSha256": "bacfb25d8e17d888d41159077148c513115fd573b2fcad274915c1ce5a3f10e9",
+      "version": "3.12.12",
+      "tagCommit": "99ad0a4b003f3de4a6e05d7854e39487ee1e04c5",
+      "pluginApiSha256": "600de1e5a0f77505b535c4ea9d26d5f0bb2283c0dec0e03ef84004b5e0f99f66",
+      "acceptanceFrameworkSha256": "2b3ee8775ed7005f99b56a8fe0931631efc542ce188f284ae4644375890b577a",
       "bouncycastle": "1.80",
-      "image": "gerritcodereview/gerrit:3.12.11-ubuntu24@sha256:4cdc112bbd777a2f386f6c2c637d325c5304cdf5dfe87bed1b070d4e9ade70ed"
+      "image": "gerritcodereview/gerrit:3.12.12-ubuntu24@sha256:777a98576b5d249b5ca569c76f314cc96995600ea198fe8e48ca1a076d84c5b3"
     },
     "3.13": {
-      "version": "3.13.10",
-      "tagCommit": "f9e70cda0327381db8d739f017ccb05dd90ee681",
-      "pluginApiSha256": "a1f84f10a909d0177a86b650191e6aed8535eb7a6712bdb41a1b2fb149f0b82e",
-      "acceptanceFrameworkSha256": "3e236e61ffbd445e5ea035df54d9367334d998ab56e916631428db7d170b04f1",
+      "version": "3.13.11",
+      "tagCommit": "673534841ce99f0687d2e642d83bcc116e8479e7",
+      "pluginApiSha256": "7b3eae4bf0ed9d9cb8e8be03b0bcbfbf934928831c44c8bf36df4f8a90cfaf5a",
+      "acceptanceFrameworkSha256": "5f0aa1888e4999f6b35eba4b7300f9de4b00da267713764aaa4d838adefbe4e0",
       "bouncycastle": "1.80",
-      "image": "gerritcodereview/gerrit:3.13.10-ubuntu24@sha256:8ed036c8841aa5229a8e745fc62a57c83ef0e32ee1dc30304ee1f3c15084298d"
+      "image": "gerritcodereview/gerrit:3.13.11-ubuntu24@sha256:865499b20b89997472194e8750c7f596d4b007e217ed8006a2e9c964e49fd60a"
     },
     "3.14": {
-      "version": "3.14.5",
-      "tagCommit": "acab9f4dc2f352268c0a201d619162040231ac8d",
-      "pluginApiSha256": "39847f251dca79c3feb517c15d672ba4e8d54b502831658add66531e540e8cf4",
-      "acceptanceFrameworkSha256": "1bdbfeac5cc567efe2662119518f903240cf479920d8b3363c41148b9bea72b5",
+      "version": "3.14.6",
+      "tagCommit": "e534c9c4215563f63db3f18e247d1650e210f773",
+      "pluginApiSha256": "bd30e52cd86e3ae5dcb32bf6bc7fc0cb02b52809d42eb6343b067ddb95674750",
+      "acceptanceFrameworkSha256": "4f2608eb668569a89db96f4988af7a2d40bbd4dcf501a7955db16bae0f0e5cf8",
       "bouncycastle": "1.84",
-      "image": "gerritcodereview/gerrit:3.14.5-ubuntu24@sha256:8c658681130aaa1124027d48479619ac147bbdee7b2828b94b791c4ede7d1b9e"
+      "image": "gerritcodereview/gerrit:3.14.6-ubuntu24@sha256:f705c861dee7cabc7a3ebdf3266b820546f4f6c208c7b7a702ae5d0a6e27f648"
     }
   },
   "bouncycastle": {
