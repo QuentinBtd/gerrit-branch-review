@@ -9,12 +9,12 @@
       "image": "gerritcodereview/gerrit:3.12.12-ubuntu24@sha256:777a98576b5d249b5ca569c76f314cc96995600ea198fe8e48ca1a076d84c5b3"
     },
     "3.13": {
-      "version": "3.13.10",
-      "tagCommit": "f9e70cda0327381db8d739f017ccb05dd90ee681",
-      "pluginApiSha256": "a1f84f10a909d0177a86b650191e6aed8535eb7a6712bdb41a1b2fb149f0b82e",
-      "acceptanceFrameworkSha256": "3e236e61ffbd445e5ea035df54d9367334d998ab56e916631428db7d170b04f1",
+      "version": "3.13.11",
+      "tagCommit": "673534841ce99f0687d2e642d83bcc116e8479e7",
+      "pluginApiSha256": "7b3eae4bf0ed9d9cb8e8be03b0bcbfbf934928831c44c8bf36df4f8a90cfaf5a",
+      "acceptanceFrameworkSha256": "5f0aa1888e4999f6b35eba4b7300f9de4b00da267713764aaa4d838adefbe4e0",
       "bouncycastle": "1.80",
-      "image": "gerritcodereview/gerrit:3.13.10-ubuntu24@sha256:8ed036c8841aa5229a8e745fc62a57c83ef0e32ee1dc30304ee1f3c15084298d"
+      "image": "gerritcodereview/gerrit:3.13.11-ubuntu24@sha256:865499b20b89997472194e8750c7f596d4b007e217ed8006a2e9c964e49fd60a"
     },
     "3.14": {
       "version": "3.14.5",
