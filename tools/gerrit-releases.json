@@ -1,12 +1,12 @@
 {
   "series": {
     "3.12": {
-      "version": "3.12.11",
-      "tagCommit": "748845aa72968f6a851ee250fcbdd191ca99f857",
-      "pluginApiSha256": "3c66ba2785a976b09a101d452ff7c86333a0c6b9e98374e73d2105717e03880c",
-      "acceptanceFrameworkSha256": "bacfb25d8e17d888d41159077148c513115fd573b2fcad274915c1ce5a3f10e9",
+      "version": "3.12.12",
+      "tagCommit": "99ad0a4b003f3de4a6e05d7854e39487ee1e04c5",
+      "pluginApiSha256": "600de1e5a0f77505b535c4ea9d26d5f0bb2283c0dec0e03ef84004b5e0f99f66",
+      "acceptanceFrameworkSha256": "2b3ee8775ed7005f99b56a8fe0931631efc542ce188f284ae4644375890b577a",
       "bouncycastle": "1.80",
-      "image": "gerritcodereview/gerrit:3.12.11-ubuntu24@sha256:4cdc112bbd777a2f386f6c2c637d325c5304cdf5dfe87bed1b070d4e9ade70ed"
+      "image": "gerritcodereview/gerrit:3.12.12-ubuntu24@sha256:777a98576b5d249b5ca569c76f314cc96995600ea198fe8e48ca1a076d84c5b3"
     },
     "3.13": {
       "version": "3.13.10",
