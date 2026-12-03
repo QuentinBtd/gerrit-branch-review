@@ -18,6 +18,7 @@ Example: [`examples/branch-review.config`](https://github.com/QuentinBtd/gerrit-
     deleteSourceBranchOnSubmit = false
     syncEditsToBranch = true
     workInProgress = true
+    allowTargetChange = true
     publishCommitMessages = true
 ```
 
@@ -30,6 +31,7 @@ Example: [`examples/branch-review.config`](https://github.com/QuentinBtd/gerrit-
 | `deleteSourceBranchOnSubmit` | no | `false` | Guarded cleanup after Submit (see [architecture](architecture.md#submit-and-cleanup)); grants no permission. Default for every route |
 | `syncEditsToBranch` | no | `true` | Content edits made in Gerrit (inline edit, upload to the Change) are committed back onto the source branch (see [architecture](architecture.md#edits-made-in-gerrit)). `false` keeps the conservative pause. Default for every route |
 | `workInProgress` | no | `true` | Whether a **new** Change starts Work in Progress; `false` creates it ready for review (reviewers and watchers are notified as for any new Change). Default for every route |
+| `allowTargetChange` | no | `true` | Offers the "Change target branch" action on open Changes ([details](architecture.md#changing-the-target-from-the-change-page)); `false` hides it and refuses the endpoint. Decided by the route of the Change's **source** branch, not by its current target ([details](#changing-the-target-branch-of-a-review)). It also needs Gerrit's Move Change (`change.move` in `gerrit.config`, on by default) and its permissions. Default for every route |
 | `publishCommitMessages` | no | `true` | Project-wide switch for new source commit discussion messages and their publication proofs; `false` keeps squash/patch-set synchronization enabled. Not a per-route setting |
 
 An enabled file needs at least one route: the default route (`targetBranch` with
@@ -87,7 +89,7 @@ qualified, existing target branch:
 | `refs/heads/private/x`, `refs/heads/develop`, `refs/heads/runtime`, `refs/heads/master` | none |
 
 Keys of a `[target]` section: `sourceBranchPattern` (at least one), and optionally
-`deleteSourceBranchOnSubmit`, `syncEditsToBranch` and `workInProgress`.
+`deleteSourceBranchOnSubmit`, `syncEditsToBranch`, `workInProgress` and `allowTargetChange`.
 
 Routing rules:
 
@@ -106,6 +108,44 @@ so `[target "refs/heads/dev"]` with `sourceBranchPattern = refs/heads/dev/*` is 
 The target of a review is fixed when its Change is created. If a configuration change routes an
 active branch elsewhere, the lifecycle is `BLOCKED` (Submit too) until the previous routing is
 restored, or the Change is abandoned and `branch-review sync --new-lifecycle` starts a new one.
+The "Change target branch" action of the change page moves an open review to another existing
+branch and pins it there; see [below](#changing-the-target-branch-of-a-review).
+
+### Changing the target branch of a review
+
+On an open Change created by the plugin, the "Change target branch" action (overflow menu of the
+change page) moves the review to another existing branch. The new target is **pinned** to the
+review: a new patch set is computed against it, later pushes of the source branch and Submit go
+to it, and the routing of this file no longer applies to that review (a routing change does not
+block it). Neither the current target, the source branch itself, nor any other branch reviewed by
+branch-review can be chosen.
+
+`allowTargetChange` turns the action on or off; `false` hides it and the endpoint answers 409.
+It is **decided by the source branch of the Change**, not by the branch the Change currently
+targets: the value used is the one of the route that matches the source branch (its
+`[target]` section, else `[branchReview]`), as for the other per-route keys.
+
+```ini
+[branchReview]
+    targetBranch = refs/heads/master
+    sourceBranchPattern = refs/heads/feature/*
+[target "refs/heads/release"]
+    sourceBranchPattern = refs/heads/hotfix/*
+    allowTargetChange = false
+```
+
+| Change | Action |
+| --- | --- |
+| Created from `hotfix/x`, so targeting `release` | Not offered (route of `hotfix/*`) |
+| Created from `feature/y` (targets `master`), then moved to `release` | Offered: its source is still routed by `[branchReview]` |
+| Created from `feature/y`, to be moved **to** `release` | Offered: the key does not protect a branch as a destination |
+
+To keep Changes from being moved **to** a branch, use Gerrit permissions instead: the move is
+Gerrit's Move Change, which needs `push` on `refs/for/<branch>` (a `BLOCK` there also blocks
+ordinary review uploads to that branch). Moving also needs `abandon` on the Change, and the
+action is hidden on the whole server when `change.move = false` in `gerrit.config`.
+
+### Work in progress
 
 `workInProgress` only sets the state of a new Change. Afterwards the WIP/Ready state chosen in
 Gerrit is always preserved by synchronization, as is manually edited text; these are not
@@ -220,7 +260,8 @@ Effects of changes:
 
 - enabling: affects subsequent pushes; existing branches are synchronized on their next push
   (or `branch-review sync`);
-- changing `targetBranch`: active lifecycles are `BLOCKED` (never moved); see
+- changing `targetBranch`: active lifecycles are `BLOCKED` (never moved), except those whose
+  target was pinned from the change page; see
   [architecture](architecture.md#lifecycle-states);
 - changing patterns: branches that no longer match are reported as not synchronized; nothing
   moves and no second Change is created;

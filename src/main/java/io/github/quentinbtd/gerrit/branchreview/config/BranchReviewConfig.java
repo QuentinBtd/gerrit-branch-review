@@ -30,6 +30,8 @@ public record BranchReviewConfig(
     boolean syncEditsToBranch,
     /** Whether new Changes start Work in Progress (default for every route). */
     boolean workInProgress,
+    /** Whether the "Change target branch" action is offered (default for every route). */
+    boolean allowTargetChange,
     /** Whether to publish new source commit discussion messages (project-wide, default true). */
     boolean publishCommitMessages,
     ImmutableList<String> errors) {
@@ -45,14 +47,16 @@ public record BranchReviewConfig(
 
   /**
    * A {@code [target "<branch>"]} section: its source patterns and optional per-route overrides of
-   * {@code deleteSourceBranchOnSubmit}, {@code syncEditsToBranch} and {@code workInProgress}.
+   * {@code deleteSourceBranchOnSubmit}, {@code syncEditsToBranch}, {@code workInProgress} and
+   * {@code allowTargetChange}.
    */
   public record Route(
       String target,
       ImmutableList<RefPattern> sourcePatterns,
       Optional<Boolean> deleteSourceBranchOnSubmit,
       Optional<Boolean> syncEditsToBranch,
-      Optional<Boolean> workInProgress) {}
+      Optional<Boolean> workInProgress,
+      Optional<Boolean> allowTargetChange) {}
 
   public static BranchReviewConfig disabled() {
     return new BranchReviewConfig(
@@ -63,6 +67,7 @@ public record BranchReviewConfig(
         ImmutableList.of(),
         false,
         false,
+        true,
         true,
         true,
         ImmutableList.of());
@@ -77,6 +82,7 @@ public record BranchReviewConfig(
         ImmutableList.of(),
         false,
         false,
+        true,
         true,
         true,
         errors);
@@ -123,7 +129,12 @@ public record BranchReviewConfig(
     if (best == null && targetBranch != null) {
       Route fallback =
           new Route(
-              targetBranch, sourcePatterns, Optional.empty(), Optional.empty(), Optional.empty());
+              targetBranch,
+              sourcePatterns,
+              Optional.empty(),
+              Optional.empty(),
+              Optional.empty(),
+              Optional.empty());
       for (RefPattern p : sourcePatterns) {
         if (p.matches(refName) && (best == null || p.compareSpecificity(best.pattern()) > 0)) {
           best = new Match(fallback, p);
@@ -170,6 +181,11 @@ public record BranchReviewConfig(
    */
   public boolean workInProgress(String refName) {
     return routeOf(refName).flatMap(Route::workInProgress).orElse(workInProgress);
+  }
+
+  /** {@code allowTargetChange} for {@code refName}: route override, else the default. */
+  public boolean allowTargetChange(String refName) {
+    return routeOf(refName).flatMap(Route::allowTargetChange).orElse(allowTargetChange);
   }
 
   public static boolean isOrdinaryBranch(String refName) {

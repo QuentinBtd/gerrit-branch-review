@@ -38,6 +38,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.eclipse.jgit.errors.MissingObjectException;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.ObjectInserter;
 import org.eclipse.jgit.lib.Ref;
@@ -145,13 +146,14 @@ public class SubmitGuard implements MergeValidationListener, OnSubmitValidationL
             "branch-review: this Change targets "
                 + dest
                 + " but its branch review targets "
-                + lc.targetRef
+                // A pinned target may be hidden from the submitter: see branch-review status.
+                + (lc.followsRouting() ? lc.targetRef : "another branch (see branch-review status)")
                 + "; move it back, or abandon it and start a new lifecycle");
       }
       // A branch that is no longer routed anywhere keeps its review as an ordinary Change; one
       // routed to another target must not be submitted to the old one.
       Optional<String> configured = cfg.targetFor(lc.sourceRef);
-      if (configured.isPresent() && !configured.get().equals(lc.targetRef)) {
+      if (lc.followsRouting() && configured.isPresent() && !configured.get().equals(lc.targetRef)) {
         throw new MergeValidationException(
             "branch-review: the configured target of "
                 + lc.sourceRef
@@ -162,6 +164,12 @@ public class SubmitGuard implements MergeValidationListener, OnSubmitValidationL
                 + "; restore the previous target in branch-review.config, or abandon the Change"
                 + " and start a new lifecycle");
       }
+      if (!lc.followsRouting() && store.isReviewedSource(repo, cfg, lc.targetRef)) {
+        throw new MergeValidationException(
+            "branch-review: the target of this review is, or was, a reviewed source branch, which"
+                + " its own review may delete; change the target of this review");
+      }
+      checkPreviousSubmit(repo, lc);
       checkSubmitType(repo, commit, dest);
       checkSynchronized(repo, rw, commit, lc);
     } catch (IOException e) {
@@ -310,8 +318,43 @@ public class SubmitGuard implements MergeValidationListener, OnSubmitValidationL
             + " REBASE_ALWAYS, CHERRY_PICK or MERGE_IF_NECESSARY");
   }
 
+  /**
+   * A reused branch is reviewed against a target that contains its previous submit; if the target
+   * was rewound since, submitting could bring that submit back (e.g. by fast-forward).
+   */
+  private static void checkPreviousSubmit(Repository repo, Lifecycle lc)
+      throws MergeValidationException, IOException {
+    if (lc.previousMergedCommit == null) {
+      return;
+    }
+    Ref target = repo.exactRef(lc.targetRef);
+    boolean contained;
+    try (RevWalk rw = new RevWalk(repo)) {
+      contained =
+          target != null
+              && rw.isMergedInto(
+                  rw.parseCommit(ObjectId.fromString(lc.previousMergedCommit)),
+                  rw.parseCommit(target.getObjectId()));
+    } catch (MissingObjectException e) {
+      contained = false;
+    }
+    if (!contained) {
+      throw new MergeValidationException(
+          "branch-review: the target no longer contains the previous submit of "
+              + lc.sourceRef
+              + "; this review cannot be submitted to it");
+    }
+  }
+
   private void checkSynchronized(Repository repo, RevWalk rw, CodeReviewCommit commit, Lifecycle lc)
       throws MergeValidationException, IOException {
+    if (Boolean.TRUE.equals(lc.targetUnverified)) {
+      throw new MergeValidationException(
+          "branch-review: the target of this Change was changed and its patch set was not"
+              + " recomputed against "
+              + lc.targetRef
+              + " yet; run branch-review sync and review the new patch set");
+    }
     switch (lc.syncState) {
       case SYNCED, SOURCE_DELETED -> {}
       default ->

@@ -9,5 +9,10 @@ repository browser (e.g. gitiles) while the branch exists; once it is deleted,
 the name is struck through. Once the Change is
 merged or abandoned, users allowed to delete the branch get a "Delete source
 branch" action, refused if the branch has commits the Change does not have.
+While the Change is open, a "Change target branch" action moves it to another
+existing branch (Gerrit's Move Change permissions apply) and recomputes the
+squash against that branch; later pushes keep following it, whatever
+`branch-review.config` routes the source branch to. Set `allowTargetChange = false`
+to turn the action off.
 
 Configuration, permissions, recovery and the security model are documented below.

@@ -348,4 +348,22 @@ public class PermissionsIT extends AbstractBranchReviewIT {
     in.ref = ref;
     return in;
   }
+
+  @Test
+  public void missingTargetIsNotNamedToThoseWhoCannotReadIt() throws Exception {
+    setConfig(DEFAULT_CONFIG.replace("refs/heads/master", "refs/heads/hidden-release"));
+    projectOperations
+        .project(project)
+        .forUpdate()
+        .add(
+            block(Permission.READ)
+                .ref("refs/heads/hidden-release")
+                .group(SystemGroupBackend.REGISTERED_USERS))
+        .update();
+    TestRepository<InMemoryRepository> repo = cloneAs(user);
+    commits(repo, "a", 1);
+    String out = joined(push(repo, FEATURE));
+    assertThat(out).contains("not allowed to create a review for the configured target branch");
+    assertThat(out).doesNotContain("hidden-release");
+  }
 }

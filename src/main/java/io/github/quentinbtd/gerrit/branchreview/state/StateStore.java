@@ -115,6 +115,15 @@ public class StateStore {
     return l;
   }
 
+  /**
+   * Whether {@code ref} is, or was, a reviewed source branch: such a branch may be deleted by its
+   * own review (Submit cleanup, "Delete source branch"), so it is never a pinned target.
+   */
+  public boolean isReviewedSource(Repository repo, BranchReviewConfig cfg, String ref)
+      throws IOException {
+    return cfg.isEligibleSource(ref) || loadLifecycle(repo, ref).exists();
+  }
+
   public Loaded<ChangeLink> loadLink(Repository repo, int changeNumber) throws IOException {
     return read(repo, changeLinkRef(changeNumber), LINK_FILE, ChangeLink.class);
   }
