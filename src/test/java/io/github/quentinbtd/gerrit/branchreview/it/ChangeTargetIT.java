@@ -538,4 +538,27 @@ public class ChangeTargetIT extends AbstractBranchReviewIT {
     var e = assertThrows(ResourceConflictException.class, () -> api.current().submit());
     assertThat(e).hasMessageThat().contains("a reviewed source branch");
   }
+
+  @Test
+  public void listsOnlyTheBranchesTheMoveWouldAccept() throws Exception {
+    gApi.projects().name(project.get()).branch("refs/heads/release").create(new BranchInput());
+    // Another reviewed source: refused as a target, so not listed.
+    gApi.projects()
+        .name(project.get())
+        .branch("refs/heads/feature/other")
+        .create(new BranchInput());
+
+    RestResponse r = userRestSession.get("/changes/" + number + "/" + ACTION);
+    r.assertOK();
+    // Not master (current destination) nor feature/retarget (the source).
+    assertThat(r.getEntityContent()).endsWith("[\"release\",\"stable\"]");
+
+    // Not offered to someone who may not move the Change, nor on a closed Change.
+    server
+        .createRestSession(accountCreator.user2())
+        .get("/changes/" + number + "/" + ACTION)
+        .assertForbidden();
+    gApi.changes().id(project.get(), number).abandon();
+    userRestSession.get("/changes/" + number + "/" + ACTION).assertConflict();
+  }
 }

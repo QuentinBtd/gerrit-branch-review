@@ -311,8 +311,11 @@ plugin, to users who can read the source branch and abandon the Change. It is hi
 endpoint answers 409, when `allowTargetChange = false` applies to the route of the source branch
 (not of the current target; see
 [configuration](configuration.md#changing-the-target-branch-of-a-review)) or when
-`change.move = false` in `gerrit.config`. `static/branch-review.js` shows a dialog that suggests
-the project's branches, calls the endpoint and reloads the Change.
+`change.move = false` in `gerrit.config`. `static/branch-review.js` shows Gerrit's own dialog and
+autocomplete (`gr-dialog`, `gr-autocomplete`, as in its Move Change dialog). Its suggestions come
+from `GET /changes/{id}/branch-review~change-target`: the branches that pass the plugin's own checks of
+the move below; only a listed branch can be confirmed, and Gerrit's Move can still refuse it (for
+example a Change with the same Change-Id on that branch), with its error shown. It then calls the endpoint and reloads the Change.
 
 A pinned target wins over the routing of `branch-review.config`: later pushes and Submit use it,
 and a routing change no longer blocks the review.
