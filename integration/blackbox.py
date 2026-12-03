@@ -628,6 +628,19 @@ class BlackBox(unittest.TestCase):
         self.gerrit.rest("POST", "/changes/%d/abandon" % n, {})
         self.gerrit.ui_check(self.tmp, "delete.mjs", p, str(n), "feature/x")
 
+    def test_ui_changes_the_target_branch(self):
+        p = self.new_project()
+        self.gerrit.rest(
+            "PUT",
+            "/projects/%s/branches/release" % urllib.parse.quote(p, safe=""),
+            {"revision": "master"},
+        )
+        c = self.feature_client(p, self.alice, "http")
+        c.commit("moved.txt", "moved\n", "moved commit")
+        c.push("origin", "feature/x")
+        n = self.changes(p)[0]["_number"]
+        self.gerrit.ui_check(self.tmp, "retarget.mjs", p, str(n), "release")
+
     def test_plugin_identity(self):
         _, plugins = self.gerrit.rest("GET", "/plugins/")
         self.assertIn("branch-review", plugins)

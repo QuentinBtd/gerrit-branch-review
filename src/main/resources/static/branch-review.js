@@ -111,86 +111,122 @@ Gerrit.install((plugin) => {
       toast(node, `Could not delete ${branch}: ${err?.message ?? err}`);
     }
   }
-  // "Change target branch": a dialog with the project's branches as suggestions.
+  // "Change target branch": Gerrit's own dialog and autocomplete (as in its Move Change dialog),
+  // suggesting only the branches the server would accept.
   const targetAction = `${name}~change-target`;
+  const dialogStyle = `
+    dialog.branch-review-dialog {
+      margin: auto; /* Gerrit's global reset removes the margins that center a modal. */
+      padding: 0;
+      border: 1px solid var(--border-color);
+      border-radius: var(--border-radius);
+      background: var(--dialog-background-color);
+      box-shadow: var(--elevation-level-5);
+      font-family: var(--font-family, ''), 'Roboto', Arial, sans-serif;
+      font-size: var(--font-size-normal, 1rem);
+      line-height: var(--line-height-normal, 1.4);
+      color: var(--primary-text-color, black);
+    }
+    dialog.branch-review-dialog::backdrop { background-color: black; opacity: var(--modal-opacity, 0.6); }
+    dialog.branch-review-dialog gr-dialog { width: 30em; }
+    dialog.branch-review-dialog .main { display: flex; flex-direction: column; width: 100%; }
+    dialog.branch-review-dialog label { display: block; margin-top: var(--spacing-m); cursor: pointer; }
+    dialog.branch-review-dialog .empty { color: var(--deemphasized-text-color); }`;
+
   function askTarget(change) {
-    const current = change.branch;
-    const source = (change.plugins || []).find((p) => p.name === name)?.source_branch;
+    if (!document.getElementById('branch-review-dialog-style')) {
+      const style = document.createElement('style');
+      style.id = 'branch-review-dialog-style';
+      style.textContent = dialogStyle;
+      document.head.append(style);
+    }
+    const info = (change.plugins || []).find((p) => p.name === name);
+    const source = (info?.source_branch ?? 'the source branch').replace(/^refs\/heads\//, '');
     const dialog = document.createElement('dialog');
-    dialog.style.cssText =
-      'border: 1px solid var(--border-color, #ddd); border-radius: var(--border-radius, 4px);' +
-      ' background: var(--dialog-background-color, #fff); color: var(--primary-text-color);' +
-      ' padding: var(--spacing-xl, 16px); width: 420px; max-width: 90vw;' +
-      // Gerrit's global styles reset margins, which centers a modal dialog.
-      ' margin: auto;';
-    const form = document.createElement('form');
-    form.method = 'dialog';
-    const title = document.createElement('h3');
-    title.className = 'heading-3';
-    title.textContent = 'Change target branch';
-    title.id = 'branch-review-target-title';
-    dialog.setAttribute('aria-labelledby', title.id);
-    title.style.margin = '0 0 var(--spacing-m, 8px)';
+    dialog.className = 'branch-review-dialog';
+    const box = document.createElement('gr-dialog');
+    box.confirmLabel = 'Change target';
+    box.disabled = true;
+    const header = document.createElement('div');
+    header.slot = 'header';
+    header.id = 'branch-review-target-title';
+    header.textContent = 'Change target branch';
+    dialog.setAttribute('aria-labelledby', header.id);
+    const main = document.createElement('div');
+    main.slot = 'main';
+    main.className = 'main';
     const help = document.createElement('p');
     help.textContent =
-      `Current target: ${current}. A new patch set is computed against the new branch, and ` +
-      'later pushes of the source branch follow it.';
-    help.style.margin = '0 0 var(--spacing-l, 12px)';
+      `Current target: ${change.branch}. A new patch set is computed against the new branch, ` +
+      `and later pushes of ${source} follow it.`;
     const label = document.createElement('label');
     label.textContent = 'New target branch';
-    const input = document.createElement('input');
-    input.required = true;
-    input.autocomplete = 'off';
-    input.setAttribute('list', 'branch-review-targets');
-    input.style.cssText = 'display: block; width: 100%; box-sizing: border-box; margin: 4px 0;';
-    const list = document.createElement('datalist');
-    list.id = 'branch-review-targets';
-    label.append(input, list);
-    const buttons = document.createElement('div');
-    buttons.style.cssText =
-      'display: flex; justify-content: flex-end; gap: var(--spacing-m, 8px); margin-top: 16px;';
-    const cancel = document.createElement('gr-button');
-    cancel.textContent = 'Cancel';
-    cancel.setAttribute('link', '');
-    cancel.addEventListener('click', () => dialog.close(''));
-    const ok = document.createElement('gr-button');
-    ok.textContent = 'Change target';
-    ok.setAttribute('primary', '');
-    ok.addEventListener('click', () => form.requestSubmit());
-    buttons.append(cancel, ok);
-    form.append(title, help, label, buttons);
-    dialog.append(form);
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      dialog.close(input.value.trim());
-    });
+    const input = document.createElement('gr-autocomplete');
+    input.placeholder = 'Destination branch';
+    input.showBlueFocusBorder = true;
+    label.htmlFor = input.id = 'branch-review-target-input';
+    main.append(help, label, input);
+    box.append(header, main);
+    dialog.append(box);
     document.body.append(dialog);
+
+    let candidates = [];
+    input.query = (text) => {
+      const t = text.toLowerCase();
+      return Promise.resolve(
+        candidates
+          .filter((b) => b.toLowerCase().includes(t))
+          .slice(0, 15)
+          .map((b) => ({name: b})),
+      );
+    };
+    // Only a branch the server listed can be confirmed.
+    input.addEventListener('text-changed', (e) => {
+      box.disabled = !candidates.includes(e.detail.value.trim());
+    });
     plugin
       .restApi()
-      .get(`/projects/${encodeURIComponent(change.project)}/branches/?n=500`)
+      .get(`/changes/${encodeURIComponent(change.project)}~${change._number}/${targetAction}`)
       .then((branches) => {
-        for (const b of branches || []) {
-          const short = b.ref.replace(/^refs\/heads\//, '');
-          if (short === b.ref || short === current || b.ref === source) continue;
-          const option = document.createElement('option');
-          option.value = short;
-          list.append(option);
+        candidates = branches || [];
+        if (!candidates.length) {
+          const empty = document.createElement('p');
+          empty.className = 'empty';
+          empty.textContent = 'No branch is available as a new target for this review.';
+          input.replaceWith(empty);
+          label.remove();
         }
       })
-      .catch(() => {}); // Suggestions only: the name can still be typed.
+      .catch((err) => {
+        help.textContent = `Could not list the branches: ${err?.message ?? err}`;
+      });
+
     return new Promise((resolve) => {
+      box.addEventListener('confirm', () => dialog.close(input.text.trim()));
+      box.addEventListener('cancel', () => dialog.close(''));
       dialog.addEventListener('close', () => {
         dialog.remove();
         resolve(dialog.returnValue);
       });
       dialog.showModal();
-      input.focus();
+      input.updateComplete
+        .then(() => {
+          // The dropdown positions itself on its target, which it does not find on its own when
+          // the autocomplete is not in a shadow root: without it the list opens beside the field.
+          input.suggestionsDropdown?.setPositionTarget?.(input);
+          // The text field inside renders on its own; focusing earlier finds no input.
+          return input.shadowRoot?.querySelector('#input')?.updateComplete;
+        })
+        .then(() => input.focus());
     });
   }
 
   async function changeTarget(e) {
     const change = shownChange;
     const node = e.detail?.node ?? document.body;
+    // Open after the menu click is done: gr-autocomplete drops its focus on any document click
+    // outside itself, and that click would otherwise reach the document after it is shown.
+    await new Promise((r) => setTimeout(r));
     const branch = await askTarget(change);
     if (!branch) return;
     try {
@@ -213,7 +249,8 @@ Gerrit.install((plugin) => {
         // The Change moved, but its patch set still reflects the old target: say why.
         const why = (r?.messages || [])
           .map((m) => m.trim())
-          .filter((m) => m && !/^https?:\/\//.test(m))
+          // Drop the push-style header line and the Change URL.
+          .filter((m) => m && !m.startsWith(`${r?.source_ref}:`) && !/^https?:\/\//.test(m))
           .join(' · ');
         toast(node, `Target changed to ${branch}, but the patch set was not recomputed: ${why}`);
       }

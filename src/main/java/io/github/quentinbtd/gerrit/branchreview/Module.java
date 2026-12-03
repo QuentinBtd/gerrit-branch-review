@@ -84,6 +84,7 @@ public class Module extends LifecycleModule {
             get(PROJECT_KIND, "status").to(GetStatus.class);
             post(PROJECT_KIND, "sync").to(PostSync.class);
             post(CHANGE_KIND, "delete-source-branch").to(DeleteSourceBranch.class);
+            get(CHANGE_KIND, "change-target").to(ChangeTarget.Candidates.class);
             post(CHANGE_KIND, "change-target").to(ChangeTarget.class);
           }
         });

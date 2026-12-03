@@ -15,7 +15,9 @@ import com.google.gerrit.extensions.restapi.ResourceNotFoundException;
 import com.google.gerrit.extensions.restapi.Response;
 import com.google.gerrit.extensions.restapi.RestApiException;
 import com.google.gerrit.extensions.restapi.RestModifyView;
+import com.google.gerrit.extensions.restapi.RestReadView;
 import com.google.gerrit.extensions.webui.UiAction;
+import com.google.gerrit.server.CurrentUser;
 import com.google.gerrit.server.IdentifiedUser;
 import com.google.gerrit.server.change.ChangeResource;
 import com.google.gerrit.server.config.GerritServerConfig;
@@ -23,6 +25,7 @@ import com.google.gerrit.server.git.GitRepositoryManager;
 import com.google.gerrit.server.notedb.ChangeNotes;
 import com.google.gerrit.server.permissions.ChangePermission;
 import com.google.gerrit.server.permissions.PermissionBackend;
+import com.google.gerrit.server.permissions.PermissionBackendException;
 import com.google.gerrit.server.permissions.RefPermission;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
@@ -35,6 +38,8 @@ import io.github.quentinbtd.gerrit.branchreview.state.StateStore;
 import io.github.quentinbtd.gerrit.branchreview.sync.SyncResult;
 import io.github.quentinbtd.gerrit.branchreview.sync.SyncService;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.Lock;
@@ -154,43 +159,10 @@ public class ChangeTarget
         Change change = notesFactory.createChecked(project, rsrc.getId()).getChange();
         Review r = resolve(repo, rsrc, change);
         Lifecycle lc = r.lc();
-        // Visibility first: other answers must not reveal a branch the user cannot read.
-        Ref targetRef = repo.exactRef(target);
-        if (targetRef == null
-            || !permissionBackend
-                .user(user)
-                .project(project)
-                .ref(target)
-                .test(RefPermission.READ)) {
-          throw new ResourceNotFoundException("branch " + target + " does not exist");
-        }
-        // The Change's own destination: after a native Move it differs from the lifecycle target,
-        // and moving it back to that target must stay possible.
-        if (target.equals(change.getDest().branch())) {
-          throw new ResourceConflictException("the Change already targets " + target);
-        }
-        if (target.equals(lc.sourceRef)) {
-          throw new ResourceConflictException(target + " is the source branch of this review");
-        }
-        // Same rule as when the review was created: a branch reused after a submit is only
-        // reviewed against a branch that contains that submit, or the squash would include it.
-        if (lc.previousMergedCommit != null
-            && !contains(repo, targetRef.getObjectId(), lc.previousMergedCommit)) {
-          throw new ResourceConflictException(
-              target + " does not contain the previous submit of this branch");
-        }
-        if (store.isReviewedSource(repo, configLoader.load(project), target)) {
-          throw new ResourceConflictException(
-              target + " is a source branch reviewed by branch-review, not a target");
-        }
+        checkTarget(repo, rsrc, change, lc, target);
         // Gerrit's Move checks these again; checking first keeps refused requests from writing
         // lifecycle state.
         permissionBackend.user(user).change(rsrc.getNotes()).check(ChangePermission.ABANDON);
-        permissionBackend
-            .user(user)
-            .project(project)
-            .ref(target)
-            .check(RefPermission.CREATE_CHANGE);
         // State first: undoing the plugin's own write never depends on the user's permissions,
         // unlike moving the Change back. FAILED blocks Submit of the patch set computed against
         // the old target and makes recovery recompute it if this request stops before the sync.
@@ -290,6 +262,86 @@ public class ChangeTarget
       return AfterMoveError.KEEP_PIN_AND_FAIL;
     }
     return target.equals(now) ? AfterMoveError.CONTINUE : AfterMoveError.RESTORE_AND_FAIL;
+  }
+
+  /**
+   * {@code GET /changes/{id}/branch-review~change-target}: the branches this review can be moved to
+   * now (short names, sorted), for the dialog's suggestions. Every branch passes the same checks as
+   * the move itself, so nothing that would be refused is offered.
+   */
+  @Singleton
+  public static class Candidates implements RestReadView<ChangeResource> {
+    private final ChangeTarget target;
+
+    @Inject
+    Candidates(ChangeTarget target) {
+      this.target = target;
+    }
+
+    @Override
+    public Response<List<String>> apply(ChangeResource rsrc) throws Exception {
+      return Response.ok(target.candidates(rsrc));
+    }
+  }
+
+  List<String> candidates(ChangeResource rsrc) throws Exception {
+    if (!rsrc.getUser().isIdentifiedUser()) {
+      throw new AuthException("Authentication required");
+    }
+    try (Repository repo = repoManager.openRepository(rsrc.getProject())) {
+      Change change = rsrc.getChange();
+      Lifecycle lc = resolve(repo, rsrc, change).lc();
+      rsrc.permissions().check(ChangePermission.ABANDON);
+      List<String> out = new ArrayList<>();
+      for (Ref ref : repo.getRefDatabase().getRefsByPrefix(RefNames.REFS_HEADS)) {
+        try {
+          checkTarget(repo, rsrc, change, lc, ref.getName());
+          out.add(ref.getName().substring(RefNames.REFS_HEADS.length()));
+        } catch (RestApiException e) {
+          // Not a possible target: left out.
+        }
+      }
+      Collections.sort(out);
+      return out;
+    }
+  }
+
+  /**
+   * Why {@code target} cannot be this review's new target (a 404 for a branch the user cannot read,
+   * a 409 otherwise), or nothing if it can. Shared by the move and the list of candidates.
+   */
+  private void checkTarget(
+      Repository repo, ChangeResource rsrc, Change change, Lifecycle lc, String target)
+      throws IOException, PermissionBackendException, RestApiException {
+    Project.NameKey project = rsrc.getProject();
+    CurrentUser user = rsrc.getUser();
+    // Visibility first: other answers must not reveal a branch the user cannot read.
+    Ref targetRef = repo.exactRef(target);
+    if (targetRef == null
+        || !permissionBackend.user(user).project(project).ref(target).test(RefPermission.READ)) {
+      throw new ResourceNotFoundException("branch " + target + " does not exist");
+    }
+    // The Change's own destination: after a native Move it differs from the lifecycle target,
+    // and moving it back to that target must stay possible.
+    if (target.equals(change.getDest().branch())) {
+      throw new ResourceConflictException("the Change already targets " + target);
+    }
+    if (target.equals(lc.sourceRef)) {
+      throw new ResourceConflictException(target + " is the source branch of this review");
+    }
+    // Same rule as when the review was created: a branch reused after a submit is only
+    // reviewed against a branch that contains that submit, or the squash would include it.
+    if (lc.previousMergedCommit != null
+        && !contains(repo, targetRef.getObjectId(), lc.previousMergedCommit)) {
+      throw new ResourceConflictException(
+          target + " does not contain the previous submit of this branch");
+    }
+    if (store.isReviewedSource(repo, configLoader.load(project), target)) {
+      throw new ResourceConflictException(
+          target + " is a source branch reviewed by branch-review, not a target");
+    }
+    // Gerrit's Move checks this again; checking first keeps refused requests from writing state.
+    permissionBackend.user(user).project(project).ref(target).check(RefPermission.CREATE_CHANGE);
   }
 
   /** The active review of this Change, or why the action does not apply. */
