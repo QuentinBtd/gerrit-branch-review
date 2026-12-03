@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.9.1](https://github.com/QuentinBtd/gerrit-branch-review/compare/v0.9.0...v0.9.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **ui:** send the full ref and wait for the branch list in the target dialog ([7700867](https://github.com/QuentinBtd/gerrit-branch-review/commit/77008674982114862d34ae63891d680e58af3125))
+* **ui:** use Gerrit's own dialog to change the target branch ([c6d071b](https://github.com/QuentinBtd/gerrit-branch-review/commit/c6d071bc13fa3fac834031acfab565a739f0315c))
+* **ui:** use Gerrit's own dialog to change the target branch ([ea29b8e](https://github.com/QuentinBtd/gerrit-branch-review/commit/ea29b8e747cc49939fd8bebd698037f531e6ab9e))
+
 ## [0.9.0](https://github.com/QuentinBtd/gerrit-branch-review/compare/v0.8.2...v0.9.0) (2026-12-03)
 
 
