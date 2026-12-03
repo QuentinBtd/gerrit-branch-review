@@ -32,6 +32,7 @@ import org.eclipse.jgit.lib.Repository;
  *     deleteSourceBranchOnSubmit = false      # default for every route
  *     syncEditsToBranch = true                # default for every route
  *     workInProgress = true                   # new Changes start WIP (default for every route)
+ *     allowTargetChange = true                # "Change target branch" action (every route)
  *     publishCommitMessages = true            # project-wide source discussion switch
  * [target "refs/heads/dev"]                   # one section per routed target
  *     sourceBranchPattern = refs/heads/dev-*
@@ -58,6 +59,7 @@ public final class ConfigParser {
   static final String KEY_DELETE = "deleteSourceBranchOnSubmit";
   static final String KEY_SYNC_EDITS = "syncEditsToBranch";
   static final String KEY_WIP = "workInProgress";
+  static final String KEY_ALLOW_TARGET = "allowTargetChange";
   static final String KEY_PUBLISH_MESSAGES = "publishCommitMessages";
 
   private static final ImmutableSet<String> KNOWN_KEYS =
@@ -69,9 +71,11 @@ public final class ConfigParser {
           KEY_DELETE,
           KEY_SYNC_EDITS,
           KEY_WIP,
+          KEY_ALLOW_TARGET,
           KEY_PUBLISH_MESSAGES);
   private static final ImmutableSet<String> TARGET_KEYS =
-      ImmutableSet.of(KEY_ENABLED, KEY_SOURCE, KEY_DELETE, KEY_SYNC_EDITS, KEY_WIP);
+      ImmutableSet.of(
+          KEY_ENABLED, KEY_SOURCE, KEY_DELETE, KEY_SYNC_EDITS, KEY_WIP, KEY_ALLOW_TARGET);
 
   /**
    * The settings of one file. An empty {@link Optional} means "not set in this file": the value is
@@ -86,12 +90,14 @@ public final class ConfigParser {
       Optional<Boolean> deleteSourceBranchOnSubmit,
       Optional<Boolean> syncEditsToBranch,
       Optional<Boolean> workInProgress,
+      Optional<Boolean> allowTargetChange,
       Optional<Boolean> publishCommitMessages,
       ImmutableMap<String, LayerRoute> targets,
       ImmutableList<String> errors) {
     static Layer empty(String source, List<String> errors) {
       return new Layer(
           source,
+          Optional.empty(),
           Optional.empty(),
           Optional.empty(),
           Optional.empty(),
@@ -115,6 +121,7 @@ public final class ConfigParser {
           && deleteSourceBranchOnSubmit.isEmpty()
           && syncEditsToBranch.isEmpty()
           && workInProgress.isEmpty()
+          && allowTargetChange.isEmpty()
           && publishCommitMessages.isEmpty();
     }
   }
@@ -125,9 +132,11 @@ public final class ConfigParser {
       Optional<ImmutableList<RefPattern>> sourcePatterns,
       Optional<Boolean> deleteSourceBranchOnSubmit,
       Optional<Boolean> syncEditsToBranch,
-      Optional<Boolean> workInProgress) {
+      Optional<Boolean> workInProgress,
+      Optional<Boolean> allowTargetChange) {
     static final LayerRoute EMPTY =
         new LayerRoute(
+            Optional.empty(),
             Optional.empty(),
             Optional.empty(),
             Optional.empty(),
@@ -141,7 +150,8 @@ public final class ConfigParser {
           sourcePatterns.or(inherited::sourcePatterns),
           deleteSourceBranchOnSubmit.or(inherited::deleteSourceBranchOnSubmit),
           syncEditsToBranch.or(inherited::syncEditsToBranch),
-          workInProgress.or(inherited::workInProgress));
+          workInProgress.or(inherited::workInProgress),
+          allowTargetChange.or(inherited::allowTargetChange));
     }
   }
 
@@ -181,7 +191,13 @@ public final class ConfigParser {
     checkKeys(cfg, SECTION, null, KNOWN_KEYS, errors);
     for (String single :
         List.of(
-            KEY_ENABLED, KEY_TARGET, KEY_DELETE, KEY_SYNC_EDITS, KEY_WIP, KEY_PUBLISH_MESSAGES)) {
+            KEY_ENABLED,
+            KEY_TARGET,
+            KEY_DELETE,
+            KEY_SYNC_EDITS,
+            KEY_WIP,
+            KEY_ALLOW_TARGET,
+            KEY_PUBLISH_MESSAGES)) {
       if (cfg.getStringList(SECTION, null, single).length > 1) {
         errors.add(SECTION + "." + single + " must be set at most once");
       }
@@ -200,7 +216,8 @@ public final class ConfigParser {
       String where = TARGET_SECTION + " \"" + t + "\"";
       checkTarget(where, t, errors);
       checkKeys(cfg, TARGET_SECTION, t, TARGET_KEYS, errors);
-      for (String single : List.of(KEY_ENABLED, KEY_DELETE, KEY_SYNC_EDITS, KEY_WIP)) {
+      for (String single :
+          List.of(KEY_ENABLED, KEY_DELETE, KEY_SYNC_EDITS, KEY_WIP, KEY_ALLOW_TARGET)) {
         if (cfg.getStringList(TARGET_SECTION, t, single).length > 1) {
           errors.add(where + "." + single + " must be set at most once");
         }
@@ -212,7 +229,8 @@ public final class ConfigParser {
               parsePatterns(cfg, TARGET_SECTION, t, KEY_SOURCE, errors),
               parseBoolean(cfg, TARGET_SECTION, t, KEY_DELETE, errors),
               parseBoolean(cfg, TARGET_SECTION, t, KEY_SYNC_EDITS, errors),
-              parseBoolean(cfg, TARGET_SECTION, t, KEY_WIP, errors)));
+              parseBoolean(cfg, TARGET_SECTION, t, KEY_WIP, errors),
+              parseBoolean(cfg, TARGET_SECTION, t, KEY_ALLOW_TARGET, errors)));
     }
     return new Layer(
         source,
@@ -223,6 +241,7 @@ public final class ConfigParser {
         parseBoolean(cfg, SECTION, null, KEY_DELETE, errors),
         parseBoolean(cfg, SECTION, null, KEY_SYNC_EDITS, errors),
         parseBoolean(cfg, SECTION, null, KEY_WIP, errors),
+        parseBoolean(cfg, SECTION, null, KEY_ALLOW_TARGET, errors),
         parseBoolean(cfg, SECTION, null, KEY_PUBLISH_MESSAGES, errors),
         ImmutableMap.copyOf(targets),
         ImmutableList.copyOf(errors));
@@ -251,6 +270,7 @@ public final class ConfigParser {
     boolean delete = false;
     boolean syncEdits = true;
     boolean wip = true;
+    boolean allowTarget = true;
     boolean publishMessages = true;
     Map<String, LayerRoute> routes = new LinkedHashMap<>();
     for (Layer l : rootFirst) {
@@ -263,6 +283,7 @@ public final class ConfigParser {
       delete = l.deleteSourceBranchOnSubmit().orElse(delete);
       syncEdits = l.syncEditsToBranch().orElse(syncEdits);
       wip = l.workInProgress().orElse(wip);
+      allowTarget = l.allowTargetChange().orElse(allowTarget);
       publishMessages = l.publishCommitMessages().orElse(publishMessages);
       l.targets()
           .forEach((t, r) -> routes.put(t, r.over(routes.getOrDefault(t, LayerRoute.EMPTY))));
@@ -288,7 +309,8 @@ public final class ConfigParser {
               patterns,
               r.deleteSourceBranchOnSubmit(),
               r.syncEditsToBranch(),
-              r.workInProgress()));
+              r.workInProgress(),
+              r.allowTargetChange()));
     }
 
     if (target != null) {
@@ -372,6 +394,7 @@ public final class ConfigParser {
         delete,
         syncEdits,
         wip,
+        allowTarget,
         publishMessages,
         ImmutableList.of());
   }

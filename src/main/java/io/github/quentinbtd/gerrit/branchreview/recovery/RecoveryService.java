@@ -228,7 +228,7 @@ public class RecoveryService implements LifecycleListener {
                                 SyncService.Options.NONE,
                                 SyncExecutor.Priority.BACKGROUND)
                             .isPresent()));
-          } else if (needsSync(lc)) {
+          } else if (needsSync(lc) && !cannotSyncNow(repo, lc, notes, cfg)) {
             backlog++;
             if (lc.attempts < settings.maxAttempts()
                 && (lc.nextAttemptAfter == null || Instant.parse(lc.nextAttemptAfter).isBefore(now))
@@ -330,6 +330,21 @@ public class RecoveryService implements LifecycleListener {
       return Optional.empty();
     }
     return Optional.of(current.uploader());
+  }
+
+  /**
+   * A sync that returns without changing state (abandoned Change, source no longer routed) would be
+   * requeued on every pass. Only a pending insertion, or a deleted source (recorded as
+   * SOURCE_DELETED, so that a recreated branch needs --resume), still needs a sync then. The state
+   * is kept, so recovery resumes once the Change is restored or the route is back.
+   */
+  private static boolean cannotSyncNow(
+      Repository repo, Lifecycle lc, Optional<ChangeNotes> notes, BranchReviewConfig cfg)
+      throws IOException {
+    return lc.pending == null
+        && (!cfg.isEligibleSource(lc.sourceRef)
+            || (notes.map(n -> n.getChange().getStatus() == Change.Status.ABANDONED).orElse(false)
+                && repo.exactRef(lc.sourceRef) != null));
   }
 
   private static boolean needsSync(Lifecycle lc) {

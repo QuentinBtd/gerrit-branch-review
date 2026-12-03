@@ -20,6 +20,7 @@ recorded in [docs/adr](https://github.com/QuentinBtd/gerrit-branch-review/tree/m
 | `MergeHandler` | `ChangeMergedListener` | Closes lifecycles, optional guarded source deletion |
 | `RecoveryService` | `LifecycleListener` | Retries accepted-but-unsynchronized work and pending cleanups |
 | `BranchStatus` (REST `branch-review~status` / `~sync`, SSH `branch-review status` / `sync`) | REST and SSH modules | Permission-filtered diagnosis and explicit, idempotent repair |
+| `ChangeTarget` | REST change view + `UiAction` | "Change target branch" action on open Changes: moves the Change and pins its review to the new branch ([details](#changing-the-target-from-the-change-page)) |
 | `DeleteSourceBranch`, `SourceBranchDeleter` | REST change view + `UiAction` | "Delete source branch" action on closed Changes; guarded deletion shared with the Submit cleanup ([details](#deleting-the-source-branch-from-the-change-page)) |
 | `SourceBranchAttribute`, `static/branch-review.js` | `ChangePluginDefinedInfoFactory`, `BranchWebLink`s, `WebUiPlugin` (`change-metadata-item`) | Adds `source_branch` (read from the Change link, only for users who can read that branch) and, while the branch exists, `source_branch_url` (first branch web link, e.g. gitiles), or `source_branch_deleted` once it is gone, to `ChangeInfo.plugins`; shows a "Source branch" row with that link (struck through when deleted) and Gerrit's copy button |
 
@@ -80,7 +81,8 @@ Supported topology: one primary Gerrit server. Replicas only receive the replica
 | Rename | Deletion of the old name plus a new lifecycle for the new name |
 | Reuse after Submit | Accepted only if the submitted commit is in the new history (branch recreated from or merged with the target); otherwise refused with instructions |
 | Change moved to another branch in Gerrit | `BLOCKED`; Submit is refused; moving it back resumes synchronization |
-| Routing changed (`targetBranch` or `[target]` sections) so an active branch maps to another target | `BLOCKED`; the Change keeps its original target; abandon + `--new-lifecycle` or revert the config |
+| Target changed with the "Change target branch" action | Change moved, review pinned to the new branch; a patch set is recomputed against it, later pushes and Submit follow it |
+| Routing changed (`targetBranch` or `[target]` sections) so an active branch maps to another target | `BLOCKED` unless the target was pinned from the change page; the Change keeps its original target; abandon + `--new-lifecycle` or revert the config |
 | Patterns changed so the branch no longer matches | Not synchronized, reported; nothing moves |
 | Mapping inconsistent | `BLOCKED`; automatic mutation stops; diagnose with `status` |
 | Patch set not produced by the plugin changes content | With `syncEditsToBranch` (default): the edit is committed onto the branch ([details](#edits-made-in-gerrit)). If that is impossible, or the option is off: `DIVERGED`, paused until the branch contains the edit (or `sync --accept-divergence` when the option is off) |
@@ -300,6 +302,69 @@ The deletion uses the same compare-and-swap as the Submit cleanup (`SourceBranch
 the branch lock. It is recorded in the lifecycle (`SOURCE_DELETED` for an abandoned Change,
 `cleanup = deleted` after a merge) and as a message on the Change. `static/branch-review.js`
 asks for confirmation, calls the endpoint and reloads the Change.
+
+### Changing the target from the change page
+
+`ChangeTarget` (`POST /changes/{id}/branch-review~change-target`, body `{"branch": "stable"}`)
+offers a "Change target branch" change action (overflow menu) on open Changes created by the
+plugin, to users who can read the source branch and abandon the Change. It is hidden, and the
+endpoint answers 409, when `allowTargetChange = false` applies to the route of the source branch
+(not of the current target; see
+[configuration](configuration.md#changing-the-target-branch-of-a-review)) or when
+`change.move = false` in `gerrit.config`. `static/branch-review.js` shows a dialog that suggests
+the project's branches, calls the endpoint and reloads the Change.
+
+A pinned target wins over the routing of `branch-review.config`: later pushes and Submit use it,
+and a routing change no longer blocks the review.
+
+**Refused requests.** Before writing anything, under the source branch lock (at most
+`pushWaitSeconds`), the endpoint refuses:
+
+- an invalid branch name (400), or a branch that does not exist or that the user cannot read
+  (404, the same answer for both);
+- the Change's current destination, the source branch, and any branch that is or was a reviewed
+  source (its own review or Submit cleanup could delete it);
+- for a branch reused after a Submit, a branch that does not contain that previous Submit;
+- a source branch that is deleted, recreated (`SOURCE_DELETED`: continue it with
+  `sync --resume` first) or no longer routed, and a pending patch set reservation;
+- a user without the permissions Gerrit's Move Change needs (`abandon` on the Change, `push` on
+  `refs/for/` of the new branch).
+
+**Steps.**
+
+1. The lifecycle stores the new `targetRef` with `targetPinned = true`,
+   `targetUnverified = true`, `syncState = FAILED` and a fresh retry budget. Recovery recomputes
+   the patch set if the request stops early, and Submit is refused until a patch set is computed
+   or verified against the new target, even if the source branch is deleted meanwhile.
+2. Gerrit's Move Change moves the Change. If Gerrit refuses, the lifecycle is restored (a plugin
+   write, which needs no user permission). If the Change moved anyway, or its destination cannot
+   be read back, the new target is kept.
+3. A manual synchronization on the plugin's bounded executor, as for a push, recomputes the
+   squash against the new branch as a new patch set. If the executor is full or slow, recovery
+   finishes it as the user who changed the target. The endpoint answers `superseded` if another
+   target change came in before this sync ran.
+
+**Failures.**
+
+- A conflict or another sync failure leaves the lifecycle unsynchronized, so Submit stays
+  blocked; the dialog says the patch set was not recomputed and why.
+- If the user who changed the target may not update the Change (no `READ` or no patch set
+  upload), the review becomes `BLOCKED` instead of being retried, until someone who can runs
+  `branch-review sync`. A denied push of another user leaves that recovery alone. Recovery skips
+  an abandoned Change or a source branch no longer routed until it is restored.
+- If the server stops between steps 1 and 2, the lifecycle targets the new branch while the
+  Change is still on the old one: synchronization reports the mismatch (`BLOCKED`) until the
+  Change is moved to the new branch, natively or with this action.
+- Sync and Submit refuse a pinned target that has since become a reviewed source, and a target
+  rewound so that it no longer contains the previous Submit of a reused branch.
+
+**Visibility.** A pinned target is named only to users who can read it: in `branch-review status`
+(target and stored error), in mismatch messages and in Submit errors.
+
+**Branch reuse.** After a review pinned to another branch is submitted, reusing the source branch
+name starts a review against the configured target. When that target does not contain the
+submitted commit, the push suggests a new branch from it with only the new commits, never a base
+that would bring another branch's changes into the review.
 
 ## Configuration caching
 

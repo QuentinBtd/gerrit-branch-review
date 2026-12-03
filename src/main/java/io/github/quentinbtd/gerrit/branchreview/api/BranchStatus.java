@@ -3,6 +3,7 @@
 
 package io.github.quentinbtd.gerrit.branchreview.api;
 
+import com.google.gerrit.entities.Account;
 import com.google.gerrit.entities.Change;
 import com.google.gerrit.entities.Project;
 import com.google.gerrit.extensions.registration.DynamicItem;
@@ -114,7 +115,15 @@ public class BranchStatus {
         info.lifecycleId = lc.id;
         info.lifecycleStatus = lc.status.name();
         info.syncState = lc.syncState.name();
-        info.targetRef = lc.targetRef;
+        // A target chosen from the change page may be a branch the caller cannot see.
+        if (lc.targetRef != null
+            && permissionBackend
+                .user(user)
+                .project(project)
+                .ref(lc.targetRef)
+                .test(RefPermission.READ)) {
+          info.targetRef = lc.targetRef;
+        }
         info.lastSourceId = lc.lastSourceId;
 
         info.attempts = lc.attempts;
@@ -151,11 +160,16 @@ public class BranchStatus {
           }
         }
         // Stored errors can name the Change and its destination: only for those who can see it.
-        if (changeVisible) {
+        // A pinned target may be hidden even from those who see the Change (e.g. after a move).
+        if (changeVisible && (lc.followsRouting() || info.targetRef != null)) {
           info.lastError = lc.lastError;
         }
         Optional<String> configured = cfg.targetFor(sourceRef);
-        if (lc.isActive() && configured.isPresent() && !configured.get().equals(lc.targetRef)) {
+        if (info.targetRef != null
+            && lc.isActive()
+            && lc.followsRouting()
+            && configured.isPresent()
+            && !configured.get().equals(lc.targetRef)) {
           problems.add(
               "configured target "
                   + configured.get()
@@ -194,8 +208,17 @@ public class BranchStatus {
       throw new ResourceNotFoundException(ref);
     }
     perm.check(RefPermission.UPDATE);
+    return runManual(project, sourceRef, user.getAccountId(), opts);
+  }
+
+  /**
+   * Runs a manual synchronization on the bounded plugin executor and waits for it as a push does;
+   * callers check permissions first.
+   */
+  public SyncResult runManual(
+      Project.NameKey project, String sourceRef, Account.Id actor, SyncService.Options opts) {
     Optional<CompletableFuture<SyncResult>> f =
-        executor.submit(project, sourceRef, user.getAccountId(), SyncService.Trigger.MANUAL, opts);
+        executor.submit(project, sourceRef, actor, SyncService.Trigger.MANUAL, opts);
     if (f.isEmpty()) {
       return SyncResult.of(
           SyncResult.Kind.FAILED,

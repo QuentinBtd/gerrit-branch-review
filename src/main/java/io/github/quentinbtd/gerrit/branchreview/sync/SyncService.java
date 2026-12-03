@@ -349,6 +349,7 @@ public class SyncService {
         if (!notes.getChange().isMerged()
             && !permissionBackend.user(user).change(notes).test(ChangePermission.READ)) {
           // Nothing about a Change the user cannot see may be revealed (number, URL, target).
+          stopRetryingAs(repo, project, lc, stateId, user, lc.lastActor);
           return SyncResult.of(
               SyncResult.Kind.NOT_SYNCHRONIZED,
               sourceRef,
@@ -435,6 +436,13 @@ public class SyncService {
       IdentifiedUser user)
       throws IOException, ConcurrentUpdateException, PermissionBackendException {
     String target = cfg.targetFor(sourceRef).orElseThrow();
+    // Visibility first: nothing about a target the user cannot read (name, history advice).
+    if (!permissionBackend.user(user).project(project).ref(target).test(RefPermission.READ)) {
+      return SyncResult.of(
+          SyncResult.Kind.NOT_SYNCHRONIZED,
+          sourceRef,
+          "you are not allowed to create a review for the configured target branch");
+    }
     Ref targetRef = repo.exactRef(target);
     if (targetRef == null || targetRef.getObjectId() == null) {
       return SyncResult.of(
@@ -454,28 +462,39 @@ public class SyncService {
                 : previous.previousMergedCommit;
     if (mergedCommit != null) {
       ObjectId merged = ObjectId.fromString(mergedCommit);
-      boolean reachable;
-      try {
-        reachable = rw.isMergedInto(rw.parseCommit(merged), rw.parseCommit(sourceId));
-      } catch (MissingObjectException e) {
-        reachable = false;
-      }
-      if (!reachable) {
+      // The target must contain it too: a review submitted to a target changed from the change
+      // page left it on another branch, whose other changes a source based on it would bring
+      // into this review. targetId is the tip the squash is planned against.
+      boolean onTarget = contains(rw, merged, targetId);
+      if (!onTarget || !contains(rw, merged, sourceId)) {
         int prevChange =
             previous.status == Lifecycle.Status.MERGED
                 ? previous.changeNumber
                 : previous.previousChangeNumber;
+        String summary =
+            "this branch was already submitted"
+                + visibleChange(project, prevChange, user).map(n -> " as Change " + n).orElse("")
+                + ".";
+        if (!onTarget) {
+          return SyncResult.of(
+              SyncResult.Kind.NOT_SYNCHRONIZED,
+              sourceRef,
+              summary,
+              "Start a new branch from "
+                  + target
+                  + " and carry over only the commits made since the submit (e.g. with git"
+                  + " cherry-pick), then push it.");
+        }
+        // Merging keeps the commits pushed since the submit; resetting the branch would drop them.
         return SyncResult.of(
             SyncResult.Kind.NOT_SYNCHRONIZED,
             sourceRef,
-            "this branch was already submitted"
-                + visibleChange(project, prevChange, user).map(n -> " as Change " + n).orElse("")
-                + ".",
-            "To continue on the same branch name, start it from the current target, e.g.:",
-            "  git fetch origin && git switch -C <branch> origin/"
-                + target.substring("refs/heads/".length())
-                + " && git push --force origin <branch>",
-            "or merge " + target + " into the branch, then push again.");
+            summary,
+            "To continue on the same branch name, merge "
+                + target
+                + " (it contains the submitted commit "
+                + merged.abbreviate(12).name()
+                + ") into the branch, then push again.");
       }
     }
 
@@ -483,9 +502,7 @@ public class SyncService {
         projectCache.get(project).orElseThrow(() -> new IOException("project gone"));
     try {
       projectState.checkStatePermitsWrite();
-      PermissionBackend.ForRef perm = permissionBackend.user(user).project(project).ref(target);
-      perm.check(RefPermission.READ);
-      perm.check(RefPermission.CREATE_CHANGE);
+      permissionBackend.user(user).project(project).ref(target).check(RefPermission.CREATE_CHANGE);
     } catch (AuthException | ResourceConflictException e) {
       return SyncResult.of(
           SyncResult.Kind.NOT_SYNCHRONIZED,
@@ -609,9 +626,18 @@ public class SyncService {
       List<String> extra)
       throws IOException, ConcurrentUpdateException, PermissionBackendException {
     String sourceRef = lc.sourceRef;
+    int recordedActor = lc.lastActor;
     lc.lastActor = user.getAccountId().get();
     String configuredTarget = cfg.targetFor(sourceRef).orElseThrow();
-    if (!configuredTarget.equals(lc.targetRef)) {
+    if (!lc.followsRouting() && store.isReviewedSource(repo, cfg, lc.targetRef)) {
+      // The pinned target became a reviewed source: its own review could delete it.
+      lc.syncState = SyncState.BLOCKED;
+      lc.observedSourceId = sourceId.name();
+      lc.lastError = "the target of this review is, or was, a reviewed source branch";
+      store.saveLifecycle(repo, project, lc, stateId, "pinned target is a source");
+      return SyncResult.of(SyncResult.Kind.NOT_SYNCHRONIZED, sourceRef, lc.lastError);
+    }
+    if (lc.followsRouting() && !configuredTarget.equals(lc.targetRef)) {
       lc.syncState = SyncState.BLOCKED;
       lc.observedSourceId = sourceId.name();
       lc.lastError = "configured target changed from " + lc.targetRef + " to " + configuredTarget;
@@ -640,15 +666,42 @@ public class SyncService {
       // delivered to another branch.
       lc.syncState = SyncState.BLOCKED;
       lc.observedSourceId = sourceId.name();
+      // A target pinned from the change page may be a branch that viewers of the Change, or this
+      // user, cannot see: name it only where its visibility is known.
+      boolean pinned = !lc.followsRouting();
+      String review =
+          !pinned
+                  || permissionBackend
+                      .user(user)
+                      .project(project)
+                      .ref(lc.targetRef)
+                      .test(RefPermission.READ)
+              ? lc.targetRef
+              : "the branch its review targets";
       lc.lastError =
-          "Change " + lc.changeNumber + " was moved from " + lc.targetRef + " to " + changeDest;
+          pinned
+              ? "Change " + lc.changeNumber + " is not on the branch its review targets"
+              : "Change "
+                  + lc.changeNumber
+                  + " was moved from "
+                  + lc.targetRef
+                  + " to "
+                  + changeDest;
       store.saveLifecycle(repo, project, lc, stateId, "change moved");
       return SyncResult.of(
               SyncResult.Kind.NOT_SYNCHRONIZED,
               sourceRef,
-              lc.lastError + "; automatic synchronization stopped.",
-              "Move it back to "
-                  + lc.targetRef
+              (pinned
+                      ? "Change "
+                          + lc.changeNumber
+                          + " targets "
+                          + changeDest
+                          + " instead of "
+                          + review
+                      : lc.lastError)
+                  + "; automatic synchronization stopped.",
+              (pinned ? "Move it to " : "Move it back to ")
+                  + review
                   + ", or abandon it and start a new Change with: "
                   + hints.sync(project, sourceRef, "--new-lifecycle"))
           .withChange(
@@ -662,6 +715,7 @@ public class SyncService {
       permissionBackend.user(user).change(notes).check(ChangePermission.READ);
       permissionBackend.user(user).change(notes).check(ChangePermission.ADD_PATCH_SET);
     } catch (AuthException e) {
+      stopRetryingAs(repo, project, lc, stateId, user, recordedActor);
       return SyncResult.of(
           SyncResult.Kind.NOT_SYNCHRONIZED,
           sourceRef,
@@ -792,6 +846,26 @@ public class SyncService {
       store.saveLifecycle(repo, project, lc, stateId, "target missing");
       return SyncResult.of(SyncResult.Kind.NOT_SYNCHRONIZED, sourceRef, lc.lastError);
     }
+    // A reused branch is reviewed against a target that contains its previous submit (checked at
+    // creation and when the target is changed); a target rewound since would squash it again.
+    if (lc.previousMergedCommit != null) {
+      boolean contained;
+      try {
+        contained =
+            rw.isMergedInto(
+                rw.parseCommit(ObjectId.fromString(lc.previousMergedCommit)),
+                rw.parseCommit(targetRef.getObjectId()));
+      } catch (MissingObjectException e) {
+        contained = false;
+      }
+      if (!contained) {
+        lc.syncState = SyncState.BLOCKED;
+        lc.observedSourceId = sourceId.name();
+        lc.lastError = "the target no longer contains the previous submit of this branch";
+        store.saveLifecycle(repo, project, lc, stateId, "previous submit missing");
+        return SyncResult.of(SyncResult.Kind.NOT_SYNCHRONIZED, sourceRef, lc.lastError);
+      }
+    }
     SquashPlanner.Plan plan =
         SquashPlanner.plan(
             repo,
@@ -847,6 +921,7 @@ public class SyncService {
       lc.lastSyntheticCommit = current.commitId().name();
       lc.lastSyntheticPatchSet = current.number();
       lc.syncState = SyncState.SYNCED;
+      lc.targetUnverified = null;
       lc.lastError = null;
       lc.attempts = 0;
       store.saveLifecycle(repo, project, lc, stateId, "equivalent content");
@@ -894,6 +969,7 @@ public class SyncService {
           repo, lc, sourceId.name(), plan.targetId(), cfg.publishCommitMessages());
       lc.observedSourceId = sourceId.name();
       lc.syncState = SyncState.SYNCED;
+      lc.targetUnverified = null;
       store.saveLifecycle(repo, project, lc, stateId, "identical commit");
       return result(
           SyncResult.Kind.NOOP,
@@ -1092,6 +1168,42 @@ public class SyncService {
     return p;
   }
 
+  /** Whether {@code tip} contains {@code commit}; false if either is missing. */
+  private static boolean contains(RevWalk rw, ObjectId commit, ObjectId tip) throws IOException {
+    try {
+      return rw.isMergedInto(rw.parseCommit(commit), rw.parseCommit(tip));
+    } catch (MissingObjectException e) {
+      return false;
+    }
+  }
+
+  /**
+   * After a target change, recovery recomputes the patch set as the recorded actor. When that very
+   * user is denied, retrying cannot succeed: the review becomes BLOCKED (Submit stays blocked by
+   * targetUnverified) until someone who can upload syncs it. A denial of any other user changes
+   * nothing, so recovery still finishes as the recorded actor.
+   */
+  private void stopRetryingAs(
+      Repository repo,
+      Project.NameKey project,
+      Lifecycle lc,
+      ObjectId stateId,
+      IdentifiedUser user,
+      int recordedActor)
+      throws IOException, ConcurrentUpdateException {
+    if (lc.syncState != SyncState.FAILED
+        || !Boolean.TRUE.equals(lc.targetUnverified)
+        || user.getAccountId().get() != recordedActor) {
+      return;
+    }
+    lc.lastActor = recordedActor;
+    lc.syncState = SyncState.BLOCKED;
+    lc.lastError =
+        "the user who changed the target cannot update this Change; run branch-review sync as"
+            + " someone who can";
+    store.saveLifecycle(repo, project, lc, stateId, "target change not recomputed");
+  }
+
   private void finalizePending(Repository repo, Lifecycle lc) {
     Lifecycle.Pending p = lc.pending;
     lc.changeNumber = p.changeNumber;
@@ -1108,6 +1220,8 @@ public class SyncService {
       lc.text = p.text;
     }
     lc.syncState = SyncState.SYNCED;
+    // Reservations are refused during a target change, so this patch set uses the current target.
+    lc.targetUnverified = null;
     lc.pending = null;
     lc.lastError = null;
     lc.attempts = 0;

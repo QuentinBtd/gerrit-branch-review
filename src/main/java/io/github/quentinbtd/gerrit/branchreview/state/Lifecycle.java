@@ -95,6 +95,20 @@ public final class Lifecycle {
   public String project;
   public String sourceRef;
   public String targetRef;
+
+  /**
+   * True once the target was chosen from the change page: it then wins over the routing of
+   * branch-review.config. Null on older state (routed target).
+   */
+  public Boolean targetPinned;
+
+  /**
+   * True from a target change on the change page until a patch set is computed (or verified)
+   * against the new target: the current patch set may still be based on the previous target, so
+   * Submit is refused even if the state later becomes SOURCE_DELETED.
+   */
+  public Boolean targetUnverified;
+
   public int changeNumber;
   public String changeKey;
   public int owner;
@@ -134,6 +148,11 @@ public final class Lifecycle {
 
   public boolean isActive() {
     return status == Status.ACTIVE;
+  }
+
+  /** Whether {@link #targetRef} must follow the configured routing. */
+  public boolean followsRouting() {
+    return !Boolean.TRUE.equals(targetPinned);
   }
 
   public boolean hasChange() {

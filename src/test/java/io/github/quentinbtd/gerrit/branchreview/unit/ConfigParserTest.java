@@ -341,6 +341,32 @@ public class ConfigParserTest {
     assertInvalid(VALID + "  workInProgress = true\n  workInProgress = false\n", "at most once");
   }
 
+  @Test
+  public void allowTargetChangeDefaultsToTrueAndCanBeOverriddenPerRouteAndInherited() {
+    assertThat(ConfigParser.parseText(VALID).allowTargetChange("refs/heads/feature/x")).isTrue();
+    BranchReviewConfig c =
+        ConfigParser.parseText(
+            VALID
+                + "  allowTargetChange = false\n"
+                + "[target \"refs/heads/stable\"]\n"
+                + "  sourceBranchPattern = refs/heads/stable-*\n"
+                + "  allowTargetChange = true\n");
+    assertThat(c.errors()).isEmpty();
+    assertThat(c.allowTargetChange("refs/heads/feature/x")).isFalse();
+    assertThat(c.allowTargetChange("refs/heads/stable-fix")).isTrue();
+    // A child file overrides the inherited value.
+    assertThat(
+            merge(
+                    VALID + "  allowTargetChange = false\n",
+                    "[branchReview]\n allowTargetChange = true\n")
+                .allowTargetChange("refs/heads/feature/x"))
+        .isTrue();
+    assertInvalid(
+        VALID + "  allowTargetChange = maybe\n", "allowTargetChange must be true or false");
+    assertInvalid(
+        VALID + "  allowTargetChange = true\n  allowTargetChange = false\n", "at most once");
+  }
+
   private static BranchReviewConfig merge(String... rootFirst) {
     List<ConfigParser.Layer> layers = new ArrayList<>();
     for (int i = 0; i < rootFirst.length; i++) {
