@@ -130,7 +130,6 @@ Gerrit.install((plugin) => {
     dialog.branch-review-dialog::backdrop { background-color: black; opacity: var(--modal-opacity, 0.6); }
     dialog.branch-review-dialog gr-dialog { width: 30em; }
     dialog.branch-review-dialog .main { display: flex; flex-direction: column; width: 100%; }
-    dialog.branch-review-dialog label { display: block; margin-top: var(--spacing-m); cursor: pointer; }
     dialog.branch-review-dialog .empty { color: var(--deemphasized-text-color); }`;
 
   function askTarget(change) {
@@ -159,13 +158,14 @@ Gerrit.install((plugin) => {
     help.textContent =
       `Current target: ${change.branch}. A new patch set is computed against the new branch, ` +
       `and later pushes of ${source} follow it.`;
-    const label = document.createElement('label');
-    label.textContent = 'New target branch';
     const input = document.createElement('gr-autocomplete');
     input.placeholder = 'Destination branch';
     input.showBlueFocusBorder = true;
-    label.htmlFor = input.id = 'branch-review-target-input';
-    main.append(help, label, input);
+    // Typed text is only checked against the list once it is there.
+    input.disabled = true;
+    // Forwarded to the inner text field: its visible label and accessible name.
+    input.label = 'New target branch';
+    main.append(help, input);
     box.append(header, main);
     dialog.append(box);
     document.body.append(dialog);
@@ -182,9 +182,9 @@ Gerrit.install((plugin) => {
     };
     // Only a branch the server listed can be confirmed.
     input.addEventListener('text-changed', (e) => {
-      box.disabled = !candidates.includes(e.detail.value.trim());
+      box.disabled = !candidates.includes(e.detail.value);
     });
-    plugin
+    const loaded = plugin
       .restApi()
       .get(`/changes/${encodeURIComponent(change.project)}~${change._number}/${targetAction}`)
       .then((branches) => {
@@ -194,15 +194,17 @@ Gerrit.install((plugin) => {
           empty.className = 'empty';
           empty.textContent = 'No branch is available as a new target for this review.';
           input.replaceWith(empty);
-          label.remove();
+          return;
         }
+        input.disabled = false;
+        box.disabled = !candidates.includes(input.text);
       })
       .catch((err) => {
         help.textContent = `Could not list the branches: ${err?.message ?? err}`;
       });
 
     return new Promise((resolve) => {
-      box.addEventListener('confirm', () => dialog.close(input.text.trim()));
+      box.addEventListener('confirm', () => dialog.close(input.text));
       box.addEventListener('cancel', () => dialog.close(''));
       dialog.addEventListener('close', () => {
         dialog.remove();
@@ -217,6 +219,8 @@ Gerrit.install((plugin) => {
           // The text field inside renders on its own; focusing earlier finds no input.
           return input.shadowRoot?.querySelector('#input')?.updateComplete;
         })
+        .then(() => loaded)
+        .then(() => input.updateComplete)
         .then(() => input.focus());
     });
   }
@@ -234,7 +238,8 @@ Gerrit.install((plugin) => {
         .restApi()
         .post(
           `/changes/${encodeURIComponent(change.project)}~${change._number}/${targetAction}`,
-          {branch},
+          // Full ref: a branch whose short name starts with refs/heads/ stays that branch.
+          {branch: `refs/heads/${branch}`},
         );
       if (r?.result === 'in_progress') {
         // Still running: the outcome is not known yet.

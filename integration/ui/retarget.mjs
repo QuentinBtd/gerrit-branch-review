@@ -25,6 +25,13 @@ try {
   await page.goto(`${base}/login/?user_name=admin`).catch(() => {});
   await page.goto(`${base}/c/${project}/+/${change}`);
 
+  // The candidate list is held back: the field stays disabled until it arrives, then has focus.
+  let release;
+  const held = new Promise((r) => (release = r));
+  await page.route(/branch-review~change-target$/, async (route) => {
+    if (route.request().method() === 'GET') await held;
+    await route.continue();
+  });
   await page.locator('gr-change-actions #moreActions').click();
   // 3.12 also renders a hidden link with the same text in the menu.
   await page.getByText('Change target branch', { exact: true }).filter({ visible: true }).click();
@@ -33,9 +40,18 @@ try {
   const confirm = dialog.locator('gr-button#confirm');
   if (!(await confirm.evaluate((b) => b.disabled))) throw new Error('confirm enabled while empty');
 
+  const box = dialog.locator('gr-autocomplete');
+  if (!(await box.evaluate((b) => b.disabled))) throw new Error('field enabled before the list');
+  release();
+  await page.waitForFunction(
+    () => document.querySelector('dialog.branch-review-dialog gr-autocomplete')?.matches(':focus-within'),
+    null,
+    { timeout: 15_000 },
+  );
+
   // "re" matches both the target and the source branch (feature/x): only the target is offered.
-  const input = dialog.locator('gr-autocomplete input');
-  await input.pressSequentially('re');
+  const input = dialog.getByRole('textbox', { name: 'New target branch' });
+  await page.keyboard.type('re');
   const options = dialog.locator('gr-autocomplete-dropdown li.autocompleteOption');
   await options.first().waitFor({ timeout: 15_000 });
   const offered = (await options.allTextContents()).map((t) => t.trim());
@@ -49,10 +65,13 @@ try {
     throw new Error(`suggestions at ${JSON.stringify(list)}, field at ${JSON.stringify(field)}`);
   }
 
-  await input.press('Enter');
+  await page.keyboard.press('Enter');
   await confirm.click();
   await page.getByText(`Target changed to ${target}`).first().waitFor({ timeout: 30_000 });
   await dialog.waitFor({ state: 'detached', timeout: 15_000 });
+  // The open page reloads and shows the new destination.
+  await page.locator('gr-change-metadata').getByText(target, { exact: true }).first()
+    .waitFor({ timeout: 30_000 });
 
   const res = await page.request.get(`${base}/changes/${encodeURIComponent(project)}~${change}`);
   const info = JSON.parse((await res.text()).replace(/^\)\]\}'/, ''));
