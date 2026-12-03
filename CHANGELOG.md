@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.0](https://github.com/QuentinBtd/gerrit-branch-review/compare/v0.8.2...v0.9.0) (2026-12-03)
+
+
+### Features
+
+* change the target branch of a review from the change page ([ee8ce3b](https://github.com/QuentinBtd/gerrit-branch-review/commit/ee8ce3b4ff075d615c91d217214553dba2c394cc))
+* change the target branch of a review from the change page ([d70284a](https://github.com/QuentinBtd/gerrit-branch-review/commit/d70284a92c788c0c99218af4e253648a5d11117c))
+
 ## [0.8.2](https://github.com/QuentinBtd/gerrit-branch-review/compare/v0.8.1...v0.8.2) (2026-11-30)
 
 
