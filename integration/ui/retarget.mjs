@@ -50,7 +50,7 @@ try {
   );
 
   // "re" matches both the target and the source branch (feature/x): only the target is offered.
-  const input = dialog.getByRole('textbox', { name: 'New target branch' });
+  const input = dialog.locator('gr-autocomplete input');
   await page.keyboard.type('re');
   const options = dialog.locator('gr-autocomplete-dropdown li.autocompleteOption');
   await options.first().waitFor({ timeout: 15_000 });
