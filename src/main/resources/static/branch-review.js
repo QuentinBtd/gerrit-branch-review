@@ -130,6 +130,7 @@ Gerrit.install((plugin) => {
     dialog.branch-review-dialog::backdrop { background-color: black; opacity: var(--modal-opacity, 0.6); }
     dialog.branch-review-dialog gr-dialog { width: 30em; }
     dialog.branch-review-dialog .main { display: flex; flex-direction: column; width: 100%; }
+    dialog.branch-review-dialog label { display: block; margin-top: var(--spacing-m); cursor: pointer; }
     dialog.branch-review-dialog .empty { color: var(--deemphasized-text-color); }`;
 
   function askTarget(change) {
@@ -163,9 +164,12 @@ Gerrit.install((plugin) => {
     input.showBlueFocusBorder = true;
     // Typed text is only checked against the list once it is there.
     input.disabled = true;
-    // Forwarded to the inner text field: its visible label and accessible name.
-    input.label = 'New target branch';
-    main.append(help, input);
+    // A label above the field, as in Gerrit's Move Change dialog (its own label property draws
+    // one inside the field's border). `for` cannot reach the field inside the autocomplete.
+    const label = document.createElement('label');
+    label.textContent = 'New target branch';
+    label.addEventListener('click', () => input.focus());
+    main.append(help, label, input);
     box.append(header, main);
     dialog.append(box);
     document.body.append(dialog);
@@ -194,6 +198,7 @@ Gerrit.install((plugin) => {
           empty.className = 'empty';
           empty.textContent = 'No branch is available as a new target for this review.';
           input.replaceWith(empty);
+          label.remove();
           return;
         }
         input.disabled = false;
