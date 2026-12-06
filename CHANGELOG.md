@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.2](https://github.com/QuentinBtd/gerrit-branch-review/compare/v0.9.1...v0.9.2) (2026-12-06)
+
+
+### Bug Fixes
+
+* **ui:** put the target branch label above the field ([8db7460](https://github.com/QuentinBtd/gerrit-branch-review/commit/8db7460714dc6bfd996bd3b64549a8102eadd483))
+* **ui:** put the target branch label above the field ([5a5132b](https://github.com/QuentinBtd/gerrit-branch-review/commit/5a5132bd094f51000a3e449c26a037ab736db979))
+
 ## [0.9.1](https://github.com/QuentinBtd/gerrit-branch-review/compare/v0.9.0...v0.9.1) (2026-12-03)
 
 
