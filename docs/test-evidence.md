@@ -75,6 +75,21 @@ of the snapshot (`TEST-*.xml`, `blackbox/TEST-blackbox-<series>.xml`, `blackbox/
 | Releases | release fixtures, release simulation | Publication not run |
 | Renovate | validation and extraction | Lookup/PR creation not run |
 
+## Gerrit 3.15 addition (2026-12-07)
+
+Local run on macOS (arm64), Docker Desktop, branch `claude/gerrit-3-15-update-ad5f79`, after
+adding the 3.15 series (Gerrit 3.15.0, Java 25 via `remotejdk_25`, image
+`gerritcodereview/gerrit:3.15.0-ubuntu26`, JRE 25.0.5+8).
+
+| Area | Command | Outcome |
+| --- | --- | --- |
+| Pins | `python3 tools/scripts/pin_gerrit.py --check` | passed (no drift, all four series) |
+| Build | `bash tools/scripts/build.sh all` + `check_jar.py` per JAR | passed for 3.12.12, 3.13.11, 3.14.6, 3.15.0 |
+| Unit tests | `bash tools/scripts/test.sh unit` (3.14) | passed (7 test targets) |
+| Acceptance tests | `bash tools/scripts/test.sh acceptance 3.15` | passed: 176 cases (14 test targets) |
+| Black-box tests | `bash tools/scripts/test.sh blackbox 3.15` | passed: 12 cases |
+| Regression on shared adapter change | `bash tools/scripts/test.sh acceptance 3.12` and `... 3.14` | passed (14 test targets each) |
+
 ## Release simulation
 
 Script: a throwaway clone of the snapshot, `mise run release:build`/`release:verify` with
