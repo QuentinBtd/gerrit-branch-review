@@ -23,6 +23,14 @@
       "acceptanceFrameworkSha256": "4f2608eb668569a89db96f4988af7a2d40bbd4dcf501a7955db16bae0f0e5cf8",
       "bouncycastle": "1.84",
       "image": "gerritcodereview/gerrit:3.14.6-ubuntu24@sha256:f705c861dee7cabc7a3ebdf3266b820546f4f6c208c7b7a702ae5d0a6e27f648"
+    },
+    "3.15": {
+      "version": "3.15.0",
+      "tagCommit": "72e92fcc1d4c2ce32b71019816afdde4c66aa746",
+      "pluginApiSha256": "f75b522247755f5da316309372c888c867e25d946db91bcafa4d5610e04ecfb5",
+      "acceptanceFrameworkSha256": "38cfea2860f97286cdaa1cd966335243fb0df54e50c8f515e201fbe5e56b0f3d",
+      "bouncycastle": "1.86",
+      "image": "gerritcodereview/gerrit:3.15.0-ubuntu26@sha256:bb6a59e95615e9d369a90ab8db842f3cd1397a7de22c73bcdfe031289fdc5faf"
     }
   },
   "bouncycastle": {
@@ -37,6 +45,12 @@
       "bcpg": "c0e6303a0d7589040f400950ecee87a14b81312e84ed15e5390ebb0c4566ddab",
       "bcpkix": "c87f16ed9e5ec61bc94151e9f3646ac44e50cd448121ce84367fa4b7ec7ec1bb",
       "bcutil": "b374e16963421fb9cfb01cc20d7ad8fd2f8b8188e3eef0ec0a8965e245f7619a"
+    },
+    "1.86": {
+      "bcprov": "2af190b300cbb0b35e248ccf5f4a06b6072030aeb3da7a98ec73abe5b4cb371f",
+      "bcpg": "8a52ea45b2063f6d41b8ca94409f255a1f4604922f7451c18a7cfd3a3c5b85ab",
+      "bcpkix": "8d8b41a4b149bdae8d331f059a578870954d1e3ff29f8269a9eb3ee19a7e4ef7",
+      "bcutil": "1c268e15f785aafb1e4670d8d6e5f856f69475e96c162dadcd1ff9b350e9139f"
     }
   }
 }

@@ -27,7 +27,8 @@ Evidence, commands and dates: [test-evidence.md](test-evidence.md).
 
 ## Requirements and limitations
 
-- Java 21 runtime, as required by all three Gerrit series.
+- Java 21 runtime for Gerrit 3.12-3.14 and Java 25 for Gerrit 3.15, as each series requires. The
+  3.15 JAR is Java 25 bytecode and does not load on Java 21.
 - Single primary server. Replicas, multi-primary/high-availability setups and external writers
   of source refs (e.g. replication *into* an enabled project) are not supported.
 - Supported submit types for branch-review Changes: `FAST_FORWARD_ONLY`, `REBASE_IF_NECESSARY`,
@@ -42,6 +43,8 @@ Evidence, commands and dates: [test-evidence.md](test-evidence.md).
 - New patch release of a supported series: Renovate proposes it (`fix(gerrit)`), the allowlisted
   `pin_gerrit.py` re-pins checksums and the image digest, and CI runs the full matrix. Check
   whether the release changed its bundled BouncyCastle version.
-- New series: add it to `GERRIT_SERIES`, `tools/gerrit-releases.json`, the workflow matrices,
-  `tools/scripts/lib.sh` and this table; run the matrix; release as a `feat`.
+- New series: add it to `GERRIT_SERIES`, `tools/gerrit-releases.json` (then `pin_gerrit.py`),
+  the `use_repo` list in `MODULE.bazel`, the compat `select` in `BUILD.bazel`, `.bazelrc`, the
+  workflow matrices, `tools/scripts/lib.sh`, the Renovate series rules and this table; run the
+  matrix; release as a `feat`.
 - Dropping a series is a breaking change.

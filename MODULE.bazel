@@ -2,7 +2,7 @@
 
 The plugin is compiled against the exact Gerrit plugin API and acceptance
 framework artifacts published on Maven Central for each supported Gerrit
-release. Select the release with --//:gerrit=3.12|3.13|3.14 (default 3.14).
+release. Select the release with --//:gerrit=3.12|3.13|3.14|3.15 (default 3.14).
 """
 
 module(name = "branch_review")
@@ -18,17 +18,23 @@ use_repo(
     gerrit,
     "bc_bcpg_1_80",
     "bc_bcpg_1_84",
+    "bc_bcpg_1_86",
     "bc_bcpkix_1_80",
     "bc_bcpkix_1_84",
+    "bc_bcpkix_1_86",
     "bc_bcprov_1_80",
     "bc_bcprov_1_84",
+    "bc_bcprov_1_86",
     "bc_bcutil_1_80",
     "bc_bcutil_1_84",
+    "bc_bcutil_1_86",
     "gerrit_acceptance_framework_3_12",
     "gerrit_acceptance_framework_3_13",
     "gerrit_acceptance_framework_3_14",
+    "gerrit_acceptance_framework_3_15",
     "gerrit_plugin_api_3_12",
     "gerrit_plugin_api_3_13",
     "gerrit_plugin_api_3_14",
+    "gerrit_plugin_api_3_15",
     "gerrit_releases",
 )

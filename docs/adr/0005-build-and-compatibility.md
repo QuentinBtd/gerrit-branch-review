@@ -20,7 +20,8 @@ published API artifacts.
 - `--//:gerrit=3.12|3.13|3.14` (`--config=gerrit-X`) selects the series; the same sources are
   compiled for each.
 - Java 21 language level and runtime (`remotejdk_21`), matching every supported Gerrit; local
-  tools use Temurin 21.0.12+8 from mise.
+  tools use Temurin 21.0.12+8 from mise. Gerrit 3.15 requires Java 25 and ships Java 25 API
+  JARs, so `--config=gerrit-3.15` switches to Java 25 (`remotejdk_25`) for that series only.
 - Release assets: `branch-review-<version>-gerrit-<series>.jar`, one per series, all carrying
   `Gerrit-PluginName: branch-review`, `Implementation-Version: v<version>` and
   `Gerrit-ApiVersion: <exact Gerrit release>`. The series suffix is a classifier, not a version.

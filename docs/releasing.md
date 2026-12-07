@@ -62,7 +62,7 @@ The release PR's own title (`chore: release X.Y.Z`) is a valid Conventional Comm
    until every asset is present. This call is explicit: releases created with `GITHUB_TOKEN`
    do not trigger a separate release workflow.
 
-Assets: `branch-review-X.Y.Z-gerrit-{3.12,3.13,3.14}.jar`, `branch-review-X.Y.Z.sha256`,
+Assets: `branch-review-X.Y.Z-gerrit-{3.12,3.13,3.14,3.15}.jar`, `branch-review-X.Y.Z.sha256`,
 `branch-review-X.Y.Z-build-info.json` (source revision, Gerrit releases and tag commits,
 toolchain), `branch-review-X.Y.Z-THIRD-PARTY.txt`. Each JAR is checked for manifest identity,
 version, Gerrit API version, bundled content and unstamped build data.

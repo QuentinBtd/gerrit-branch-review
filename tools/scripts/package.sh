@@ -40,11 +40,11 @@ info = {
     "sourceRevision": revision,
     "dirtyWorkingTree": dirty == "true",
     "gerrit": series,
-    "javaTarget": "21",
+    "javaTarget": {s: "25" if s == "3.15" else "21" for s in series},
     "toolchain": {
         "bazel": open(".bazelversion").read().strip(),
         "bazelisk": out("bazelisk", "version").splitlines()[0] if out("bazelisk", "version") else None,
-        "javaRuntimeForBazel": "remotejdk_21 (rules_java)",
+        "javaRuntimeForBazel": "remotejdk_21, remotejdk_25 for 3.15 (rules_java)",
         "host": platform.platform(),
     },
 }

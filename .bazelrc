@@ -11,10 +11,16 @@ build --stamp=false
 test --test_output=errors
 test --test_verbose_timeout_warnings
 
-# Per-target output trees so 3.12/3.13/3.14 builds do not invalidate each other.
+# Per-target output trees so 3.12/3.13/3.14/3.15 builds do not invalidate each other.
 build:gerrit-3.12 --//:gerrit=3.12
 build:gerrit-3.13 --//:gerrit=3.13
 build:gerrit-3.14 --//:gerrit=3.14
+# Gerrit 3.15 runs on Java 25 and its API JARs are Java 25 bytecode.
+build:gerrit-3.15 --//:gerrit=3.15
+build:gerrit-3.15 --java_language_version=25
+build:gerrit-3.15 --java_runtime_version=remotejdk_25
+build:gerrit-3.15 --tool_java_language_version=25
+build:gerrit-3.15 --tool_java_runtime_version=remotejdk_25
 
 try-import %workspace%/user.bazelrc
 
