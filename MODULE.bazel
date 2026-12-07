@@ -2,7 +2,8 @@
 
 The plugin is compiled against the exact Gerrit plugin API and acceptance
 framework artifacts published on Maven Central for each supported Gerrit
-release. Select the release with --//:gerrit=3.12|3.13|3.14|3.15 (default 3.14).
+release. Select the release with --config=gerrit-3.12|3.13|3.14|3.15 (default 3.14); the config
+also selects the matching JDK (Java 25 for 3.15).
 """
 
 module(name = "branch_review")

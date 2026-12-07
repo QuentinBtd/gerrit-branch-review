@@ -9,6 +9,7 @@ patch release, not every historical or future patch of its series; the matrix is
 | 3.12.11 (`748845aa`) | 3.12 | Java 21: acceptance on Bazel `remotejdk_21`, black-box on the image's JRE 21.0.6+7 | `branch-review-<version>-gerrit-3.12.jar` | passed | passed (103 cases) | passed (9 cases) | supported |
 | 3.13.10 (`f9e70cda`) | 3.13 | Java 21: `remotejdk_21` / image JRE 21.0.8+9 | `branch-review-<version>-gerrit-3.13.jar` | passed | passed (103 cases) | passed (9 cases) | supported |
 | 3.14.4 (`6d038645`) | 3.14 | Java 21: `remotejdk_21` / image JRE 21.0.10+7 | `branch-review-<version>-gerrit-3.14.jar` | passed | passed (103 cases) | passed (9 cases) | supported (reference) |
+| 3.15.0 (`72e92fcc`) | 3.15 | Java 25: `remotejdk_25` / image JRE 25.0.5+8 (`3.15.0-ubuntu26`) | `branch-review-<version>-gerrit-3.15.jar` | passed | passed (176 cases, 2026-12-07) | passed (12 cases, 2026-12-07) | supported |
 
 Evidence, commands and dates: [test-evidence.md](test-evidence.md).
 
