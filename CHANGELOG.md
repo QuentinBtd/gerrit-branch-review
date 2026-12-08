@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.0](https://github.com/QuentinBtd/gerrit-branch-review/compare/v0.9.2...v0.10.0) (2026-12-08)
+
+
+### Features
+
+* support Gerrit 3.15 ([2e32ccb](https://github.com/QuentinBtd/gerrit-branch-review/commit/2e32ccb6c07017e1845984052f16a0fa59036298))
+* support Gerrit 3.15 ([8d5a5c3](https://github.com/QuentinBtd/gerrit-branch-review/commit/8d5a5c303ed49094062f07e8e396b28162e49cdf))
+
 ## [0.9.2](https://github.com/QuentinBtd/gerrit-branch-review/compare/v0.9.1...v0.9.2) (2026-12-06)
 
 
