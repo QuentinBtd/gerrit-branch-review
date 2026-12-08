@@ -15,7 +15,8 @@ remote: branch-review: https://review.example.org/c/my/project/+/12345
 No client hook, push wrapper, external bot or `Change-Id` in source commits is needed. Projects
 opt in explicitly; everything else in Gerrit behaves as before.
 
-- Supported and tested: Gerrit **3.12.11**, **3.13.10**, **3.14.4** (one JAR per series, Java 21) —
+- Supported and tested: Gerrit **3.12.11**, **3.13.10**, **3.14.4** (Java 21) and **3.15.0** (Java 25),
+  one JAR per series —
   see [compatibility](docs/compatibility.md).
 - License: [Apache-2.0](LICENSE).
 
@@ -31,7 +32,7 @@ cp branch-review-0.1.0-gerrit-3.14.jar $GERRIT_SITE/plugins/branch-review.jar
 
 The manifest sets `Gerrit-PluginName: branch-review`, so the plugin name does not depend on
 the file name; using `branch-review.jar` keeps upgrades simple (replace the file). Use the
-`-gerrit-3.12`, `-gerrit-3.13` or `-gerrit-3.14` JAR for the matching server series only. The
+`-gerrit-3.12`, `-gerrit-3.13`, `-gerrit-3.14` or `-gerrit-3.15` JAR for the matching server series only. The
 plugin needs no database, no external service and no secrets. No release has been published
 yet; build locally with `mise run build` (see [development](docs/development.md)).
 

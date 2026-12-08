@@ -1447,7 +1447,7 @@ public class SyncService {
     // RepoView holds a ref cache with its own reference on the repository: close it.
     try (RepoView view = new RepoView(repo, rw, ins);
         CommitReceivedEvent event =
-            new CommitReceivedEvent(
+            Validators.commitReceived(
                 cmd,
                 state.getProject(),
                 ref,

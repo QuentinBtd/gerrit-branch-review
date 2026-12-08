@@ -47,7 +47,7 @@ mise run test:integration
 | `fmt` / `fmt:check` | Formats Java, Starlark, shell, Python, TOML / checks only |
 | `lint` | buildifier lint, shellcheck, ruff, actionlint, config schemas, markdownlint |
 | `build [SERIES]` | Builds one artifact into `dist/` (default 3.14) |
-| `build:matrix` | Builds 3.12, 3.13, 3.14 |
+| `build:matrix` | Builds 3.12, 3.13, 3.14, 3.15 |
 | `test` | Unit tests |
 | `test:integration [SERIES]` | In-process acceptance tests + black-box tests (Docker) |
 | `test:matrix` | Unit + acceptance + black-box for every series |

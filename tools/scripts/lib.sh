@@ -5,7 +5,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 export ROOT
 # shellcheck disable=SC2034 # used by the scripts that source this file
-SERIES_ALL=(3.12 3.13 3.14)
+SERIES_ALL=(3.12 3.13 3.14 3.15)
 # shellcheck disable=SC2034
 DEFAULT_SERIES=3.14
 

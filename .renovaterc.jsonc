@@ -113,6 +113,11 @@
       "allowedVersions": "/^3\\.14\\.\\d+$/"
     },
     {
+      "matchDepTypes": ["gerrit-series"],
+      "matchDepNames": ["3.15"],
+      "allowedVersions": "/^3\\.15\\.\\d+$/"
+    },
+    {
       "description": "Gerrit compatibility updates: one PR per series, re-pinned by the reviewed script.",
       "matchDepTypes": ["gerrit-series"],
       "semanticCommitType": "fix",

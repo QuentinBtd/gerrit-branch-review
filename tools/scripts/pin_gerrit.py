@@ -6,7 +6,8 @@
 For every series, the "version" field is authoritative (Renovate bumps it within the series).
 This script refreshes the coupled values: the Gerrit tag commit, the SHA-256 of the plugin API
 and acceptance framework JARs (downloaded and hashed, then cross-checked against Maven Central's
-published .sha256), and the multi-arch image digest of gerritcodereview/gerrit:<version>-ubuntu24.
+published .sha256), and the multi-arch image digest of gerritcodereview/gerrit:<version>-ubuntu24
+(-ubuntu26 from 3.15).
 
   pin_gerrit.py           update tools/gerrit-releases.json in place
   pin_gerrit.py --check   verify current pins against upstream, change nothing (exit 1 on drift)
@@ -89,11 +90,13 @@ def main():
         v = r["version"]
         if not v.startswith(series + "."):
             raise SystemExit("series %s pinned to %s: updates must stay within the series" % (series, v))
+        # 3.15 images are published for Ubuntu 26.04 only (no -ubuntu24 tag).
+        flavour = "ubuntu26" if tuple(map(int, series.split("."))) >= (3, 15) else "ubuntu24"
         want = {
             "tagCommit": tag_commit(v),
             "pluginApiSha256": jar_sha256("gerrit-plugin-api", v),
             "acceptanceFrameworkSha256": jar_sha256("gerrit-acceptance-framework", v),
-            "image": "gerritcodereview/gerrit:%s-ubuntu24@%s" % (v, image_digest(v + "-ubuntu24")),
+            "image": "gerritcodereview/gerrit:%s-%s@%s" % (v, flavour, image_digest(v + "-" + flavour)),
         }
         for k, val in want.items():
             if r.get(k) != val:

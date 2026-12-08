@@ -59,7 +59,7 @@ for t in java bazelisk prek google-java-format buildifier shellcheck shfmt actio
 done
 
 if command -v java >/dev/null && ! java -version 2>&1 | grep -q '"21\.'; then
-  bad java "Java 21 is required (Gerrit 3.12-3.14 runtime and build)"
+  bad java "Java 21 is required (host tools; Bazel fetches JDK 21 and 25 itself)"
 fi
 if [[ -f "${ROOT}/.bazelversion" ]]; then
   ok ".bazelversion" "$(cat "${ROOT}/.bazelversion")"

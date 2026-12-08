@@ -9,8 +9,8 @@ Thanks for helping. This file covers the repository conventions; the
 2. Create a branch, make focused commits.
 3. Run `mise run verify` (and `mise run test:integration` for behaviour changes; use
    `mise run test:matrix` when touching Gerrit integration code).
-4. Open a pull request. CI runs the same tasks; the integration matrix on 3.12, 3.13 and 3.14 is
-   required.
+4. Open a pull request. CI runs the same tasks; the integration matrix on 3.12, 3.13, 3.14 and 3.15
+   is required.
 
 ## Commit messages
 
