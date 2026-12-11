@@ -14,6 +14,7 @@ import com.google.gerrit.extensions.client.SubmitType;
 import com.google.gerrit.extensions.restapi.AuthException;
 import com.google.gerrit.extensions.restapi.BadRequestException;
 import com.google.gerrit.extensions.restapi.ResourceConflictException;
+import com.google.gerrit.extensions.restapi.ResourceNotFoundException;
 import com.google.gerrit.extensions.restapi.Response;
 import com.google.gerrit.extensions.restapi.RestApiException;
 import com.google.gerrit.extensions.restapi.RestModifyView;
@@ -152,6 +153,11 @@ public class CreateSourceBranch
     IdentifiedUser user = rsrc.getUser().asIdentifiedUser();
     Project.NameKey project = rsrc.getProject();
     int number = rsrc.getId().get();
+    // Visibility first: no later answer (lock wait included) may reveal a branch, or the past
+    // review of a deleted one, that the user cannot read.
+    if (!permissionBackend.user(user).project(project).ref(ref).test(RefPermission.READ)) {
+      throw new AuthException("not permitted: create on " + ref);
+    }
     ObjectId tip;
     PatchSet.Id adopted;
     try (Repository repo = repoManager.openRepository(project);
@@ -169,11 +175,6 @@ public class CreateSourceBranch
         if (!cfg.isEligibleSource(ref)) {
           throw new ResourceConflictException(
               ref + " is not a source branch of branch-review.config (sourceBranchPattern)");
-        }
-        // Visibility first: the answers below must not reveal a branch, or the past review of a
-        // deleted one, that the user cannot read.
-        if (!permissionBackend.user(user).project(project).ref(ref).test(RefPermission.READ)) {
-          throw new AuthException("not permitted: create on " + ref);
         }
         // shortcut: a name that already had a review is refused, even once that review is over;
         // chain the lifecycles as SyncService.create does if reusing names is needed here.
@@ -337,6 +338,10 @@ public class CreateSourceBranch
       throws Exception {
     if (settings.emergencyDisabled()) {
       throw new ResourceConflictException("branch-review is disabled");
+    }
+    // Again on the notes read under the lock: the Change may have moved to a hidden branch.
+    if (!permissionBackend.user(rsrc.getUser()).change(notes).test(ChangePermission.READ)) {
+      throw new ResourceNotFoundException("Not found: " + rsrc.getId());
     }
     Change change = notes.getChange();
     if (!change.isNew()) {
