@@ -12,6 +12,7 @@ import com.google.gerrit.extensions.api.GerritApi;
 import com.google.gerrit.extensions.api.changes.NotifyHandling;
 import com.google.gerrit.extensions.api.changes.ReviewInput;
 import com.google.gerrit.extensions.api.projects.BranchInput;
+import com.google.gerrit.extensions.client.SubmitType;
 import com.google.gerrit.extensions.restapi.AuthException;
 import com.google.gerrit.extensions.restapi.BadRequestException;
 import com.google.gerrit.extensions.restapi.ResourceConflictException;
@@ -26,6 +27,7 @@ import com.google.gerrit.server.notedb.ChangeNotes;
 import com.google.gerrit.server.permissions.ChangePermission;
 import com.google.gerrit.server.permissions.PermissionBackend;
 import com.google.gerrit.server.permissions.RefPermission;
+import com.google.gerrit.server.query.change.ChangeData;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import io.github.quentinbtd.gerrit.branchreview.config.BranchReviewConfig;
@@ -35,6 +37,7 @@ import io.github.quentinbtd.gerrit.branchreview.squash.SquashPlanner;
 import io.github.quentinbtd.gerrit.branchreview.state.ChangeLink;
 import io.github.quentinbtd.gerrit.branchreview.state.Lifecycle;
 import io.github.quentinbtd.gerrit.branchreview.state.StateStore;
+import io.github.quentinbtd.gerrit.branchreview.sync.SyncExecutor;
 import io.github.quentinbtd.gerrit.branchreview.sync.SyncService;
 import io.github.quentinbtd.gerrit.branchreview.text.TextOwnership;
 import java.time.Instant;
@@ -77,6 +80,8 @@ public class CreateSourceBranch
   private final ChangeNotes.Factory notesFactory;
   private final GerritApi gApi;
   private final ProjectConfigLoader configLoader;
+  private final ChangeData.Factory changeDataFactory;
+  private final SyncExecutor executor;
 
   @Inject
   CreateSourceBranch(
@@ -87,7 +92,11 @@ public class CreateSourceBranch
       ServerSettings settings,
       ChangeNotes.Factory notesFactory,
       GerritApi gApi,
-      ProjectConfigLoader configLoader) {
+      ProjectConfigLoader configLoader,
+      ChangeData.Factory changeDataFactory,
+      SyncExecutor executor) {
+    this.changeDataFactory = changeDataFactory;
+    this.executor = executor;
     this.repoManager = repoManager;
     this.store = store;
     this.syncService = syncService;
@@ -201,6 +210,14 @@ public class CreateSourceBranch
           }
         }
 
+        // The Change is not covered by the branch lock: if it changed since it was checked (moved,
+        // made private, closed, new patch set), start over rather than attach to stale facts.
+        if (!notesFactory
+            .createChecked(project, rsrc.getId())
+            .getMetaId()
+            .equals(notes.getMetaId())) {
+          throw new ResourceConflictException("the Change was updated meanwhile; try again");
+        }
         BranchInput create = new BranchInput();
         create.revision = tip.name();
         // Gerrit's Create Branch: project state, create permission, ref validators, events.
@@ -257,13 +274,11 @@ public class CreateSourceBranch
       }
     }
     // A patch set uploaded while the branch was being attached was not seen by EditListener (no
-    // link yet): handle it now as an edit of the Change (applied to the branch, or DIVERGED).
-    if (!notesFactory
-        .createChecked(project, rsrc.getId())
-        .getCurrentPatchSet()
-        .id()
-        .equals(adopted)) {
-      syncService.sync(project, ref, user, SyncService.Trigger.EDIT, SyncService.Options.NONE);
+    // link yet): handle it now as that listener would, as an edit by its uploader.
+    PatchSet now = notesFactory.createChecked(project, rsrc.getId()).getCurrentPatchSet();
+    if (!now.id().equals(adopted)) {
+      executor.submit(
+          project, ref, now.uploader(), SyncService.Trigger.EDIT, SyncService.Options.NONE);
     }
     log.atInfo().log(
         "branch-review adopt project=%s ref=%s actor=%d change=%d",
@@ -302,6 +317,10 @@ public class CreateSourceBranch
     // refs/meta/config and the like are never reviewed as branches (Submit checks them apart).
     if (!BranchReviewConfig.isOrdinaryBranch(change.getDest().branch())) {
       throw new ResourceConflictException("the Change does not target an ordinary branch");
+    }
+    // Submit of a branch review refuses this submit type: the Change could never be submitted.
+    if (changeDataFactory.create(notes).submitTypeRecord().type == SubmitType.MERGE_ALWAYS) {
+      throw new ResourceConflictException("submit type MERGE_ALWAYS is not supported");
     }
     // The branch is readable by everyone who can read the ref, unlike a private Change.
     if (change.isPrivate()) {

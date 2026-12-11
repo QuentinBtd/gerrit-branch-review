@@ -324,15 +324,17 @@ one created by a push: `git fetch`, check the branch out, commit, push.
 
 It refuses (409) a name that is not a source branch of the configuration, that exists or already
 had a review; a private Change (the branch would be readable by everyone who can read the ref);
-a Change that does not target an ordinary branch (`refs/meta/config`); a Change whose current
+a Change that does not target an ordinary branch (`refs/meta/config`); a project whose submit
+type is `MERGE_ALWAYS` (Submit of a branch review refuses it); a Change whose current
 patch set is a merge, is not based on its target branch (for example stacked on another open
 Change, which a squash onto the target would include), or would not be synchronized if pushed
 (empty, or in conflict with the target); and a target that is, or was, a reviewed source
 branch. A name the user cannot read is answered 403 whether or not it exists. The lifecycle is
 written before the change link; if the link cannot be written the lifecycle is closed again, so
 a failure never leaves the Change blocked: the error says so and the branch is left for the user
-to delete. A patch set uploaded while the branch was being attached is then handled as an edit
-of the Change.
+to delete. The Change itself is not covered by the branch lock: if it was updated between the
+checks and the creation of the branch the request is refused (409, try again), and a patch set
+uploaded while the state was being written is then handled as an edit by its uploader.
 
 ### Changing the target from the change page
 

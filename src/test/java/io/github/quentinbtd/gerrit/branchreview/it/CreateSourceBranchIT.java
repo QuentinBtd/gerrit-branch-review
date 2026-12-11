@@ -12,6 +12,7 @@ import com.google.gerrit.acceptance.testsuite.request.RequestScopeOperations;
 import com.google.gerrit.entities.Permission;
 import com.google.gerrit.extensions.api.projects.BranchInput;
 import com.google.gerrit.extensions.client.ListChangesOption;
+import com.google.gerrit.extensions.client.SubmitType;
 import com.google.gerrit.extensions.common.ChangeInfo;
 import com.google.gerrit.extensions.common.ChangeInput;
 import com.google.gerrit.server.group.SystemGroupBackend;
@@ -151,12 +152,19 @@ public class CreateSourceBranchIT extends AbstractBranchReviewIT {
     assertThat(refValue("refs/heads/feature/empty")).isNull();
 
     // Private: the branch would show it to everyone who can read the branch.
-    int secret = ordinaryChange();
     requestScopeOperations.setApiUser(user.id());
-    gApi.changes().id(project.get(), secret).setPrivate(true);
+    gApi.changes().id(project.get(), number).setPrivate(true);
+    create(number, "feature/adopted").assertConflict();
+    assertThat(refValue(FEATURE)).isNull();
+    gApi.changes().id(project.get(), number).setPrivate(false);
     requestScopeOperations.setApiUser(admin.id());
-    create(secret, "feature/secret").assertConflict();
-    assertThat(refValue("refs/heads/feature/secret")).isNull();
+
+    // A submit type that Submit of a branch review refuses: the Change stays an ordinary one.
+    setSubmitType(SubmitType.MERGE_ALWAYS);
+    create(number, "feature/adopted").assertConflict();
+    assertThat(refValue(FEATURE)).isNull();
+    assertThat(linked(number)).isFalse();
+    setSubmitType(SubmitType.MERGE_IF_NECESSARY);
 
     // Already a branch review: neither offered nor accepted, whatever the name.
     create(number, "feature/adopted").assertOK();
