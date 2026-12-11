@@ -25,11 +25,13 @@ import com.google.gerrit.server.git.GitRepositoryManager;
 import com.google.gerrit.server.notedb.ChangeNotes;
 import com.google.gerrit.server.permissions.ChangePermission;
 import com.google.gerrit.server.permissions.PermissionBackend;
+import com.google.gerrit.server.permissions.RefPermission;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import io.github.quentinbtd.gerrit.branchreview.config.BranchReviewConfig;
 import io.github.quentinbtd.gerrit.branchreview.config.ProjectConfigLoader;
 import io.github.quentinbtd.gerrit.branchreview.config.ServerSettings;
+import io.github.quentinbtd.gerrit.branchreview.squash.SquashPlanner;
 import io.github.quentinbtd.gerrit.branchreview.state.ChangeLink;
 import io.github.quentinbtd.gerrit.branchreview.state.Lifecycle;
 import io.github.quentinbtd.gerrit.branchreview.state.StateStore;
@@ -40,6 +42,7 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.Lock;
 import org.eclipse.jgit.lib.ObjectId;
+import org.eclipse.jgit.lib.ObjectInserter;
 import org.eclipse.jgit.lib.Ref;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.revwalk.RevCommit;
@@ -130,6 +133,7 @@ public class CreateSourceBranch
     Project.NameKey project = rsrc.getProject();
     int number = rsrc.getId().get();
     ObjectId tip;
+    PatchSet.Id adopted;
     try (Repository repo = repoManager.openRepository(project);
         RevWalk rw = new RevWalk(repo)) {
       // The lock of the new branch: a push of it waits until the review is recorded.
@@ -146,6 +150,11 @@ public class CreateSourceBranch
           throw new ResourceConflictException(
               ref + " is not a source branch of branch-review.config (sourceBranchPattern)");
         }
+        // Visibility first: the answers below must not reveal a branch, or the past review of a
+        // deleted one, that the user cannot read.
+        if (!permissionBackend.user(user).project(project).ref(ref).test(RefPermission.READ)) {
+          throw new AuthException("not permitted: create on " + ref);
+        }
         // shortcut: a name that already had a review is refused, even once that review is over;
         // chain the lifecycles as SyncService.create does if reusing names is needed here.
         StateStore.Loaded<Lifecycle> previous = store.loadLifecycle(repo, ref);
@@ -154,9 +163,10 @@ public class CreateSourceBranch
         }
         // Reviewed against the Change's own branch; pinned when the config routes elsewhere.
         boolean pinned = !target.equals(cfg.targetFor(ref).orElseThrow());
-        if (pinned && store.isReviewedSource(repo, cfg, target)) {
+        // Also when routed there: a target that once was a source can be deleted by that review.
+        if (store.isReviewedSource(repo, cfg, target)) {
           throw new ResourceConflictException(
-              "the Change targets a source branch reviewed by branch-review");
+              "the Change targets a branch that is, or was, a source reviewed by branch-review");
         }
         PatchSet current = notes.getCurrentPatchSet();
         RevCommit commit = rw.parseCommit(current.commitId());
@@ -170,6 +180,26 @@ public class CreateSourceBranch
               "the current patch set is a merge or is not based on " + target + "; rebase it");
         }
         tip = commit.copy();
+        adopted = current.id();
+        // The state below says SYNCED: only true if a push of this commit would be accepted too
+        // (not empty, no conflict with the target).
+        try (ObjectInserter ins = repo.newObjectInserter()) {
+          SquashPlanner.Plan plan =
+              SquashPlanner.plan(
+                  repo,
+                  ins,
+                  tip,
+                  targetRef.getObjectId(),
+                  new SquashPlanner.Limits(settings.maxCommits()));
+          if (!plan.ok()) {
+            throw new ResourceConflictException(
+                "the current patch set cannot be reviewed as a branch on "
+                    + target
+                    + " ("
+                    + plan.outcome()
+                    + "); rebase it");
+          }
+        }
 
         BranchInput create = new BranchInput();
         create.revision = tip.name();
@@ -199,16 +229,41 @@ public class CreateSourceBranch
         link.lifecycleId = lc.id;
         link.sourceRef = ref;
         link.changeKey = lc.changeKey;
+        // Lifecycle first: a link without its lifecycle would block Submit of the Change for
+        // good, while a lifecycle without link can be closed again.
+        ObjectId saved;
         try {
-          store.saveLink(repo, project, number, link, ObjectId.zeroId());
-          store.saveLifecycle(repo, project, lc, previous.refId(), "adopt change " + number);
+          saved =
+              store.saveLifecycle(repo, project, lc, previous.refId(), "adopt change " + number);
         } catch (Exception e) {
           throw new ResourceConflictException(
               ref + " was created but not attached to the Change; delete it and try again", e);
         }
+        try {
+          store.saveLink(repo, project, number, link, ObjectId.zeroId());
+        } catch (Exception e) {
+          lc.status = Lifecycle.Status.CLOSED;
+          try {
+            store.saveLifecycle(repo, project, lc, saved, "adoption of " + number + " failed");
+          } catch (Exception close) {
+            e.addSuppressed(close);
+          }
+          throw new ResourceConflictException(
+              ref + " was created but not attached to the Change; delete it and use another name",
+              e);
+        }
       } finally {
         lock.unlock();
       }
+    }
+    // A patch set uploaded while the branch was being attached was not seen by EditListener (no
+    // link yet): handle it now as an edit of the Change (applied to the branch, or DIVERGED).
+    if (!notesFactory
+        .createChecked(project, rsrc.getId())
+        .getCurrentPatchSet()
+        .id()
+        .equals(adopted)) {
+      syncService.sync(project, ref, user, SyncService.Trigger.EDIT, SyncService.Options.NONE);
     }
     log.atInfo().log(
         "branch-review adopt project=%s ref=%s actor=%d change=%d",
@@ -240,8 +295,17 @@ public class CreateSourceBranch
     if (settings.emergencyDisabled()) {
       throw new ResourceConflictException("branch-review is disabled");
     }
-    if (!notes.getChange().isNew()) {
+    Change change = notes.getChange();
+    if (!change.isNew()) {
       throw new ResourceConflictException("the Change is closed");
+    }
+    // refs/meta/config and the like are never reviewed as branches (Submit checks them apart).
+    if (!BranchReviewConfig.isOrdinaryBranch(change.getDest().branch())) {
+      throw new ResourceConflictException("the Change does not target an ordinary branch");
+    }
+    // The branch is readable by everyone who can read the ref, unlike a private Change.
+    if (change.isPrivate()) {
+      throw new ResourceConflictException("the Change is private");
     }
     BranchReviewConfig cfg = configLoader.load(rsrc.getProject());
     if (!cfg.isEnabled()) {

@@ -13,6 +13,7 @@ import com.google.gerrit.entities.Permission;
 import com.google.gerrit.extensions.api.projects.BranchInput;
 import com.google.gerrit.extensions.client.ListChangesOption;
 import com.google.gerrit.extensions.common.ChangeInfo;
+import com.google.gerrit.extensions.common.ChangeInput;
 import com.google.gerrit.server.group.SystemGroupBackend;
 import com.google.inject.Inject;
 import io.github.quentinbtd.gerrit.branchreview.api.CreateSourceBranch;
@@ -142,6 +143,20 @@ public class CreateSourceBranchIT extends AbstractBranchReviewIT {
     create(stacked, "feature/stacked").assertConflict();
     assertThat(refValue("refs/heads/feature/stacked")).isNull();
     assertThat(linked(stacked)).isFalse();
+
+    // Nothing to review: a push of an empty branch would not be synchronized either.
+    int empty =
+        gApi.changes().create(new ChangeInput(project.get(), "master", "empty")).get()._number;
+    create(empty, "feature/empty").assertConflict();
+    assertThat(refValue("refs/heads/feature/empty")).isNull();
+
+    // Private: the branch would show it to everyone who can read the branch.
+    int secret = ordinaryChange();
+    requestScopeOperations.setApiUser(user.id());
+    gApi.changes().id(project.get(), secret).setPrivate(true);
+    requestScopeOperations.setApiUser(admin.id());
+    create(secret, "feature/secret").assertConflict();
+    assertThat(refValue("refs/heads/feature/secret")).isNull();
 
     // Already a branch review: neither offered nor accepted, whatever the name.
     create(number, "feature/adopted").assertOK();
