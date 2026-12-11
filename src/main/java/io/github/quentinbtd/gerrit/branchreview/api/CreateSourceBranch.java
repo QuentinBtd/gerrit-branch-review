@@ -275,7 +275,8 @@ public class CreateSourceBranch
           // closed lifecycle must not report this branch as in sync with the Change.
           lc.status = Lifecycle.Status.CLOSED;
           lc.syncState = Lifecycle.SyncState.FAILED;
-          lc.lastError = "the branch could not be attached to Change " + number;
+          // No Change number: status shows this error to readers of the branch.
+          lc.lastError = "the branch could not be attached to its Change";
           lc.changeNumber = 0;
           lc.lastSyntheticPatchSet = 0;
           try {

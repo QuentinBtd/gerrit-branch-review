@@ -89,11 +89,6 @@ public class CreateSourceBranchIT extends AbstractBranchReviewIT {
     assertThat(refValue(FEATURE)).isEqualTo(patchSet);
     assertThat(change().revisions).hasSize(1);
     assertThat(offered()).isFalse();
-    // Noted on the Change without a review reply: nobody is added as reviewer or CC.
-    ChangeInfo noted = gApi.changes().id(project.get(), number).get();
-    assertThat(noted.messages.stream().map(m -> m.message).toList().toString())
-        .contains("Created source branch feature/adopted");
-    assertThat(noted.reviewers).isEmpty();
     Lifecycle lc = lifecycle(FEATURE);
     assertThat(lc.changeNumber).isEqualTo(number);
     assertThat(lc.changeKey).isEqualTo(before.changeId);
@@ -118,6 +113,25 @@ public class CreateSourceBranchIT extends AbstractBranchReviewIT {
     approveAndSubmit(number);
     assertThat(fileAt(refValue("refs/heads/master"), "more/file1.txt"))
         .isEqualTo("more content 1\n");
+  }
+
+  @Test
+  public void notesTheBranchWithoutActingAsAReviewReply() throws Exception {
+    // A reviewer whose attention is requested attaches the branch: a review reply would take
+    // them out of the attention set, and add a caller who is not a reviewer as CC.
+    gApi.changes().id(project.get(), number).addReviewer(admin.email());
+    ChangeInfo before = gApi.changes().id(project.get(), number).get();
+    assertThat(before.attentionSet).containsKey(admin.id().get());
+
+    CreateSourceBranch.Input in = new CreateSourceBranch.Input();
+    in.branch = "feature/adopted";
+    adminRestSession.post("/changes/" + number + "/" + ACTION, in).assertOK();
+
+    ChangeInfo after = gApi.changes().id(project.get(), number).get();
+    assertThat(after.messages.stream().map(m -> m.message).toList().toString())
+        .contains("Created source branch feature/adopted");
+    assertThat(after.attentionSet.keySet()).isEqualTo(before.attentionSet.keySet());
+    assertThat(after.reviewers.toString()).isEqualTo(before.reviewers.toString());
   }
 
   @Test
