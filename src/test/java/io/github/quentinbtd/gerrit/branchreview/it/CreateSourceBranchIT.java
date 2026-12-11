@@ -89,6 +89,11 @@ public class CreateSourceBranchIT extends AbstractBranchReviewIT {
     assertThat(refValue(FEATURE)).isEqualTo(patchSet);
     assertThat(change().revisions).hasSize(1);
     assertThat(offered()).isFalse();
+    // Noted on the Change without a review reply: nobody is added as reviewer or CC.
+    ChangeInfo noted = gApi.changes().id(project.get(), number).get();
+    assertThat(noted.messages.stream().map(m -> m.message).toList().toString())
+        .contains("Created source branch feature/adopted");
+    assertThat(noted.reviewers).isEmpty();
     Lifecycle lc = lifecycle(FEATURE);
     assertThat(lc.changeNumber).isEqualTo(number);
     assertThat(lc.changeKey).isEqualTo(before.changeId);

@@ -328,8 +328,8 @@ a Change that does not target an ordinary branch (`refs/meta/config`); a project
 type is `MERGE_ALWAYS` (Submit of a branch review refuses it); a Change whose current
 patch set is a merge, is not based on its target branch (for example stacked on another open
 Change, which a squash onto the target would include), or would not be synchronized if pushed
-(empty, or in conflict with the target); and a target that is, or was, a reviewed source
-branch. A name the user cannot read is answered 403 whether or not it exists. The lifecycle is
+(empty, or in conflict with the target); and a target that matches a `sourceBranchPattern` or
+was a reviewed source branch. A name the user cannot read is answered 403 whether or not it exists. The lifecycle is
 written before the change link; if the link cannot be written the lifecycle is closed again, so
 a failure never leaves the Change blocked: the error says so and the branch is left for the user
 to delete. The Change itself is not covered by the branch lock: if it was updated between the

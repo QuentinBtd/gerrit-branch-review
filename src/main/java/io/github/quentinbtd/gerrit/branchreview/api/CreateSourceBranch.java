@@ -9,8 +9,6 @@ import com.google.gerrit.entities.PatchSet;
 import com.google.gerrit.entities.Project;
 import com.google.gerrit.entities.RefNames;
 import com.google.gerrit.extensions.api.GerritApi;
-import com.google.gerrit.extensions.api.changes.NotifyHandling;
-import com.google.gerrit.extensions.api.changes.ReviewInput;
 import com.google.gerrit.extensions.api.projects.BranchInput;
 import com.google.gerrit.extensions.client.SubmitType;
 import com.google.gerrit.extensions.restapi.AuthException;
@@ -20,6 +18,7 @@ import com.google.gerrit.extensions.restapi.Response;
 import com.google.gerrit.extensions.restapi.RestApiException;
 import com.google.gerrit.extensions.restapi.RestModifyView;
 import com.google.gerrit.extensions.webui.UiAction;
+import com.google.gerrit.server.ChangeMessagesUtil;
 import com.google.gerrit.server.IdentifiedUser;
 import com.google.gerrit.server.change.ChangeResource;
 import com.google.gerrit.server.git.GitRepositoryManager;
@@ -28,6 +27,12 @@ import com.google.gerrit.server.permissions.ChangePermission;
 import com.google.gerrit.server.permissions.PermissionBackend;
 import com.google.gerrit.server.permissions.RefPermission;
 import com.google.gerrit.server.query.change.ChangeData;
+import com.google.gerrit.server.update.BatchUpdate;
+import com.google.gerrit.server.update.BatchUpdateOp;
+import com.google.gerrit.server.update.ChangeContext;
+import com.google.gerrit.server.update.context.RefUpdateContext;
+import com.google.gerrit.server.update.context.RefUpdateContext.RefUpdateType;
+import com.google.gerrit.server.util.time.TimeUtil;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import io.github.quentinbtd.gerrit.branchreview.config.BranchReviewConfig;
@@ -82,6 +87,8 @@ public class CreateSourceBranch
   private final ProjectConfigLoader configLoader;
   private final ChangeData.Factory changeDataFactory;
   private final SyncExecutor executor;
+  private final BatchUpdate.Factory batchUpdateFactory;
+  private final ChangeMessagesUtil messages;
 
   @Inject
   CreateSourceBranch(
@@ -94,7 +101,11 @@ public class CreateSourceBranch
       GerritApi gApi,
       ProjectConfigLoader configLoader,
       ChangeData.Factory changeDataFactory,
-      SyncExecutor executor) {
+      SyncExecutor executor,
+      BatchUpdate.Factory batchUpdateFactory,
+      ChangeMessagesUtil messages) {
+    this.batchUpdateFactory = batchUpdateFactory;
+    this.messages = messages;
     this.changeDataFactory = changeDataFactory;
     this.executor = executor;
     this.repoManager = repoManager;
@@ -175,7 +186,8 @@ public class CreateSourceBranch
         // Also when routed there: a target that once was a source can be deleted by that review.
         if (store.isReviewedSource(repo, cfg, target)) {
           throw new ResourceConflictException(
-              "the Change targets a branch that is, or was, a source reviewed by branch-review");
+              "the Change targets a branch that matches sourceBranchPattern or was a source"
+                  + " reviewed by branch-review");
         }
         PatchSet current = notes.getCurrentPatchSet();
         RevCommit commit = rw.parseCommit(current.commitId());
@@ -259,7 +271,13 @@ public class CreateSourceBranch
         try {
           store.saveLink(repo, project, number, link, ObjectId.zeroId());
         } catch (Exception e) {
+          // Never attached (for example another branch was attached to the Change first): the
+          // closed lifecycle must not report this branch as in sync with the Change.
           lc.status = Lifecycle.Status.CLOSED;
+          lc.syncState = Lifecycle.SyncState.FAILED;
+          lc.lastError = "the branch could not be attached to Change " + number;
+          lc.changeNumber = 0;
+          lc.lastSyntheticPatchSet = 0;
           try {
             store.saveLifecycle(repo, project, lc, saved, "adoption of " + number + " failed");
           } catch (Exception close) {
@@ -276,24 +294,33 @@ public class CreateSourceBranch
     // A patch set uploaded while the branch was being attached was not seen by EditListener (no
     // link yet): handle it now as that listener would, as an edit by its uploader.
     PatchSet now = notesFactory.createChecked(project, rsrc.getId()).getCurrentPatchSet();
-    if (!now.id().equals(adopted)) {
+    if (!now.id().equals(adopted) && configLoader.load(project).syncEditsToBranch(ref)) {
       executor.submit(
           project, ref, now.uploader(), SyncService.Trigger.EDIT, SyncService.Options.NONE);
     }
     log.atInfo().log(
         "branch-review adopt project=%s ref=%s actor=%d change=%d",
         project, ref, user.getAccountId().get(), number);
-    try {
-      ReviewInput message =
-          ReviewInput.create()
-              .message(
-                  "Created source branch "
-                      + ref.substring(RefNames.REFS_HEADS.length())
-                      + " at "
-                      + tip.abbreviate(7).name()
-                      + "; pushes of this branch now update this Change (branch-review).");
-      message.notify = NotifyHandling.NONE;
-      gApi.changes().id(project.get(), number).current().review(message);
+    String message =
+        "Created source branch "
+            + ref.substring(RefNames.REFS_HEADS.length())
+            + " at "
+            + tip.abbreviate(7).name()
+            + "; pushes of this branch now update this Change (branch-review).";
+    // A plain change message, as DeleteSourceBranch posts: a review reply would also touch the
+    // attention set and the CC list.
+    try (RefUpdateContext ctx = RefUpdateContext.open(RefUpdateType.CHANGE_MODIFICATION);
+        BatchUpdate bu = batchUpdateFactory.create(project, user, TimeUtil.now())) {
+      bu.addOp(
+          rsrc.getId(),
+          new BatchUpdateOp() {
+            @Override
+            public boolean updateChange(ChangeContext ctx) {
+              messages.setChangeMessage(ctx.getUpdate(adopted), message, null);
+              return true;
+            }
+          });
+      bu.execute();
     } catch (Exception e) {
       // The branch is attached; only its note on the Change is missing.
       log.atWarning().withCause(e).log("cannot post adoption message on %d", number);
