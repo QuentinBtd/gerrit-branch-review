@@ -21,6 +21,7 @@ recorded in [docs/adr](https://github.com/QuentinBtd/gerrit-branch-review/tree/m
 | `RecoveryService` | `LifecycleListener` | Retries accepted-but-unsynchronized work and pending cleanups |
 | `BranchStatus` (REST `branch-review~status` / `~sync`, SSH `branch-review status` / `sync`) | REST and SSH modules | Permission-filtered diagnosis and explicit, idempotent repair |
 | `ChangeTarget` | REST change view + `UiAction` | "Change target branch" action on open Changes: moves the Change and pins its review to the new branch ([details](#changing-the-target-from-the-change-page)) |
+| `CreateSourceBranch` | REST change view + `UiAction` | "Create source branch" action on open ordinary Changes: creates a branch at the current patch set and makes the Change its review ([details](#creating-a-source-branch-from-the-change-page)) |
 | `DeleteSourceBranch`, `SourceBranchDeleter` | REST change view + `UiAction` | "Delete source branch" action on closed Changes; guarded deletion shared with the Submit cleanup ([details](#deleting-the-source-branch-from-the-change-page)) |
 | `SourceBranchAttribute`, `static/branch-review.js` | `ChangePluginDefinedInfoFactory`, `BranchWebLink`s, `WebUiPlugin` (`change-metadata-item`) | Adds `source_branch` (read from the Change link, only for users who can read that branch) and, while the branch exists, `source_branch_url` (first branch web link, e.g. gitiles), or `source_branch_deleted` once it is gone, to `ChangeInfo.plugins`; shows a "Source branch" row with that link (struck through when deleted) and Gerrit's copy button |
 
@@ -81,6 +82,7 @@ Supported topology: one primary Gerrit server. Replicas only receive the replica
 | Rename | Deletion of the old name plus a new lifecycle for the new name |
 | Reuse after Submit | Accepted only if the submitted commit is in the new history (branch recreated from or merged with the target); otherwise refused with instructions |
 | Change moved to another branch in Gerrit | `BLOCKED`; Submit is refused; moving it back resumes synchronization |
+| "Create source branch" action on an ordinary open Change | Branch created at the current patch set; new lifecycle owning that Change (its Change-Id and message are kept); later pushes add patch sets to it |
 | Target changed with the "Change target branch" action | Change moved, review pinned to the new branch; a patch set is recomputed against it, later pushes and Submit follow it |
 | Routing changed (`targetBranch` or `[target]` sections) so an active branch maps to another target | `BLOCKED` unless the target was pinned from the change page; the Change keeps its original target; abandon + `--new-lifecycle` or revert the config |
 | Patterns changed so the branch no longer matches | Not synchronized, reported; nothing moves |
@@ -302,6 +304,29 @@ The deletion uses the same compare-and-swap as the Submit cleanup (`SourceBranch
 the branch lock. It is recorded in the lifecycle (`SOURCE_DELETED` for an abandoned Change,
 `cleanup = deleted` after a merge) and as a message on the Change. `static/branch-review.js`
 asks for confirmation, calls the endpoint and reloads the Change.
+
+### Creating a source branch from the change page
+
+`CreateSourceBranch` (`POST /changes/{id}/branch-review~create-source-branch`, body
+`{"branch": "feature/x"}`) offers a "Create source branch" change action (overflow menu) on open
+Changes that have no source branch (pushed to `refs/for/...` or created in Gerrit), in projects
+where the plugin is enabled, to users who may add patch sets to the Change.
+`static/branch-review.js` asks for the branch name, calls the endpoint and reloads the Change.
+
+Under the lock of the new branch, the endpoint creates the branch at the commit of the current
+patch set with Gerrit's own Create Branch (project state, `create` permission and ref validators
+apply; their refusal is returned as is), then records a lifecycle in state `SYNCED` whose Change
+is the existing one: its Change-Id is kept, and its subject and body are user-owned, so they are
+never regenerated from the branch. The review targets the Change's own branch; when
+`branch-review.config` routes the new branch elsewhere, the target is pinned as after a
+[target change](#changing-the-target-from-the-change-page). From then on the Change behaves as
+one created by a push: `git fetch`, check the branch out, commit, push.
+
+It refuses (409) a name that is not a source branch of the configuration, that exists or already
+had a review; a Change whose current patch set is a merge or is not based on its target branch
+(for example stacked on another open Change, which a squash onto the target would include); and
+a target that is itself a reviewed source branch. If the state cannot be written after the
+branch was created, the error says so and the branch is left for the user to delete.
 
 ### Changing the target from the change page
 

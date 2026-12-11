@@ -22,6 +22,7 @@ import com.google.gerrit.server.git.validators.OnSubmitValidationListener;
 import com.google.gerrit.server.git.validators.RefOperationValidationListener;
 import io.github.quentinbtd.gerrit.branchreview.api.BranchStatus;
 import io.github.quentinbtd.gerrit.branchreview.api.ChangeTarget;
+import io.github.quentinbtd.gerrit.branchreview.api.CreateSourceBranch;
 import io.github.quentinbtd.gerrit.branchreview.api.DeleteSourceBranch;
 import io.github.quentinbtd.gerrit.branchreview.api.GetStatus;
 import io.github.quentinbtd.gerrit.branchreview.api.PostSync;
@@ -83,6 +84,7 @@ public class Module extends LifecycleModule {
           protected void configure() {
             get(PROJECT_KIND, "status").to(GetStatus.class);
             post(PROJECT_KIND, "sync").to(PostSync.class);
+            post(CHANGE_KIND, "create-source-branch").to(CreateSourceBranch.class);
             post(CHANGE_KIND, "delete-source-branch").to(DeleteSourceBranch.class);
             get(CHANGE_KIND, "change-target").to(ChangeTarget.Candidates.class);
             post(CHANGE_KIND, "change-target").to(ChangeTarget.class);

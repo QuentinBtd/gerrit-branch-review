@@ -641,6 +641,22 @@ class BlackBox(unittest.TestCase):
         n = self.changes(p)[0]["_number"]
         self.gerrit.ui_check(self.tmp, "retarget.mjs", p, str(n), "release")
 
+    def test_ui_creates_a_source_branch_for_an_ordinary_change(self):
+        p = self.new_project()
+        c = self.feature_client(p, self.alice, "http")
+        c.commit("plain.txt", "plain\n", "plain commit\n\nChange-Id: I" + "ad0" * 13 + "a")
+        c.push("origin", "HEAD:refs/for/master")
+        n = self.changes(p)[0]["_number"]
+        self.gerrit.ui_check(self.tmp, "create.mjs", p, str(n), "feature/adopted")
+        c.git("fetch", "origin", "feature/adopted")
+        c.git("checkout", "-B", "feature/adopted", "FETCH_HEAD")
+        c.commit("more.txt", "more\n", "more")
+        out = c.push("origin", "feature/adopted")
+        self.assertIn(
+            "refs/heads/feature/adopted: updated Change %d with patch set 2 (ready)" % n,
+            GitClient.plugin_lines(out),
+        )
+
     def test_plugin_identity(self):
         _, plugins = self.gerrit.rest("GET", "/plugins/")
         self.assertIn("branch-review", plugins)
