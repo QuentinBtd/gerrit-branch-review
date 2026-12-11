@@ -9,6 +9,9 @@ repository browser (e.g. gitiles) while the branch exists; once it is deleted,
 the name is struck through. Once the Change is
 merged or abandoned, users allowed to delete the branch get a "Delete source
 branch" action, refused if the branch has commits the Change does not have.
+An open Change that was not created from a branch (pushed to `refs/for/...`)
+gets a "Create source branch" action: it creates a branch at the current patch
+set, and later pushes of that branch add patch sets to the same Change.
 While the Change is open, a "Change target branch" action moves it to another
 existing branch (Gerrit's Move Change permissions apply) and recomputes the
 squash against that branch; later pushes keep following it, whatever

@@ -3,8 +3,9 @@
 
 // Shows the source branch of a branch-review Change in the change-page metadata block (from
 // ChangeInfo.plugins, filled by SourceBranchAttribute; other Changes show nothing), and runs the
-// "Delete source branch" change action that DeleteSourceBranch offers on closed Changes, and the
-// "Change target branch" action that ChangeTarget offers on open ones.
+// "Delete source branch" change action that DeleteSourceBranch offers on closed Changes, the
+// "Change target branch" action that ChangeTarget offers on open ones, and the "Create source
+// branch" action that CreateSourceBranch offers on open Changes without a source branch.
 Gerrit.install((plugin) => {
   const name = plugin.getPluginName();
 
@@ -131,15 +132,26 @@ Gerrit.install((plugin) => {
     dialog.branch-review-dialog gr-dialog { width: 30em; }
     dialog.branch-review-dialog .main { display: flex; flex-direction: column; width: 100%; }
     dialog.branch-review-dialog label { display: block; margin-top: var(--spacing-m); cursor: pointer; }
-    dialog.branch-review-dialog .empty { color: var(--deemphasized-text-color); }`;
+    dialog.branch-review-dialog .empty { color: var(--deemphasized-text-color); }
+    dialog.branch-review-dialog input {
+      padding: var(--spacing-s) var(--spacing-m);
+      border: 1px solid var(--border-color);
+      border-radius: var(--border-radius);
+      background: var(--view-background-color);
+      color: inherit;
+      font: inherit;
+    }`;
+
+  function ensureDialogStyle() {
+    if (document.getElementById('branch-review-dialog-style')) return;
+    const style = document.createElement('style');
+    style.id = 'branch-review-dialog-style';
+    style.textContent = dialogStyle;
+    document.head.append(style);
+  }
 
   function askTarget(change) {
-    if (!document.getElementById('branch-review-dialog-style')) {
-      const style = document.createElement('style');
-      style.id = 'branch-review-dialog-style';
-      style.textContent = dialogStyle;
-      document.head.append(style);
-    }
+    ensureDialogStyle();
     const info = (change.plugins || []).find((p) => p.name === name);
     const source = (info?.source_branch ?? 'the source branch').replace(/^refs\/heads\//, '');
     const dialog = document.createElement('dialog');
@@ -270,11 +282,82 @@ Gerrit.install((plugin) => {
     }
   }
 
+  // "Create source branch": asks for the name of the branch to create at the current patch set.
+  const createAction = `${name}~create-source-branch`;
+  function askBranch() {
+    ensureDialogStyle();
+    const dialog = document.createElement('dialog');
+    dialog.className = 'branch-review-dialog';
+    const box = document.createElement('gr-dialog');
+    box.confirmLabel = 'Create branch';
+    box.confirmOnEnter = true;
+    box.disabled = true;
+    const header = document.createElement('div');
+    header.slot = 'header';
+    header.id = 'branch-review-create-title';
+    header.textContent = 'Create source branch';
+    dialog.setAttribute('aria-labelledby', header.id);
+    const main = document.createElement('div');
+    main.slot = 'main';
+    main.className = 'main';
+    const help = document.createElement('p');
+    help.textContent =
+      'The branch is created at the current patch set. Pushes of this branch then add patch ' +
+      'sets to this Change.';
+    const label = document.createElement('label');
+    label.textContent = 'Branch name';
+    label.htmlFor = 'branch-review-create-name';
+    const input = document.createElement('input');
+    input.id = label.htmlFor;
+    input.placeholder = 'feature/my-branch';
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.addEventListener('input', () => {
+      box.disabled = !input.value.trim();
+    });
+    main.append(help, label, input);
+    box.append(header, main);
+    dialog.append(box);
+    document.body.append(dialog);
+    return new Promise((resolve) => {
+      box.addEventListener('confirm', () => dialog.close(input.value.trim()));
+      box.addEventListener('cancel', () => dialog.close(''));
+      dialog.addEventListener('close', () => {
+        dialog.remove();
+        resolve(dialog.returnValue);
+      });
+      dialog.showModal();
+      input.focus();
+    });
+  }
+
+  async function createSourceBranch(e) {
+    const change = shownChange;
+    const node = e.detail?.node ?? document.body;
+    const branch = (await askBranch()).replace(/^refs\/heads\//, '');
+    if (!branch) return;
+    try {
+      await plugin
+        .restApi()
+        .post(
+          `/changes/${encodeURIComponent(change.project)}~${change._number}/${createAction}`,
+          // Full ref: a branch whose short name starts with refs/heads/ stays that branch.
+          {branch: `refs/heads/${branch}`},
+        );
+      toast(node, `Created source branch ${branch}; push it to update this Change`);
+      // Reload the Change: the action goes away and the source branch shows.
+      node.dispatchEvent(new CustomEvent('reload', {detail: {}, bubbles: true, composed: true}));
+    } catch (err) {
+      toast(node, `Could not create ${branch}: ${err?.message ?? err}`);
+    }
+  }
+
   plugin.on('showchange', (change) => {
     shownChange = change;
     // The same function objects: re-adding them on every Change view is a no-op.
     plugin.changeActions().addTapListener(deleteAction, deleteSourceBranch);
     plugin.changeActions().addTapListener(targetAction, changeTarget);
+    plugin.changeActions().addTapListener(createAction, createSourceBranch);
   });
 
   const tag = 'branch-review-source-branch';

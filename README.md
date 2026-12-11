@@ -78,6 +78,10 @@ made on the target meanwhile are kept. Conflicts, empty branches, unrelated hist
 incompatible submit types are reported and block Submit instead of producing wrong content.
 `MERGE_ALWAYS` is not supported; `MERGE_IF_NECESSARY` works when the Change fast-forwards.
 
+An ordinary open Change (pushed to `refs/for/...`) can be continued the same way: its "Create
+source branch" action creates a branch at the current patch set, and later pushes of that branch
+update the same Change ([details](docs/architecture.md#creating-a-source-branch-from-the-change-page)).
+
 Check or repair a branch without pushing:
 
 ```sh
