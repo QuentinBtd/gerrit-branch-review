@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.11.0](https://github.com/QuentinBtd/gerrit-branch-review/compare/v0.10.0...v0.11.0) (2026-12-11)
+
+
+### Features
+
+* create a source branch from an ordinary Change ([69ad38f](https://github.com/QuentinBtd/gerrit-branch-review/commit/69ad38f7be62fad345c6e34b3820416132093b62))
+* create a source branch from an ordinary Change ([af6b981](https://github.com/QuentinBtd/gerrit-branch-review/commit/af6b981d992655a38c427e9ecfa4b32e8b94b5f7))
+
+
+### Bug Fixes
+
+* ask for a rebase before adopting what Submit would not fast-forward ([700223c](https://github.com/QuentinBtd/gerrit-branch-review/commit/700223c42c00f050224cf7e1cd72352e1cad28aa))
+* check visibility before the branch lock and on the reloaded Change ([8613630](https://github.com/QuentinBtd/gerrit-branch-review/commit/8613630f2a59762d30b0606c1efd23f661ce7b47))
+* keep adoption from touching reviewers and from misreporting a failed attach ([f484b47](https://github.com/QuentinBtd/gerrit-branch-review/commit/f484b474da7cb9e6a99e16615828a4700f6bf518))
+* keep the Change number out of a failed attach and test the plain note ([22c5438](https://github.com/QuentinBtd/gerrit-branch-review/commit/22c5438c72769afec2b43dbe2b0f8cecc7da6e81))
+* refuse adoption under MERGE_ALWAYS and of a Change updated meanwhile ([e530bff](https://github.com/QuentinBtd/gerrit-branch-review/commit/e530bffd1699f0c97f65a3f7084e7768d21b1c12))
+* tighten what "Create source branch" accepts and how it fails ([17d6bd5](https://github.com/QuentinBtd/gerrit-branch-review/commit/17d6bd511bc6f8895409f3646dd3ae3222209ef3))
+
 ## [0.10.0](https://github.com/QuentinBtd/gerrit-branch-review/compare/v0.9.2...v0.10.0) (2026-12-08)
 
 
