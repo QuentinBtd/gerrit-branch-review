@@ -316,8 +316,8 @@ where the plugin is enabled, to users who may add patch sets to the Change.
 Under the lock of the new branch, the endpoint creates the branch at the commit of the current
 patch set with Gerrit's own Create Branch (project state, `create` permission and ref validators
 apply; their refusal is returned as is), then records a lifecycle in state `SYNCED` whose Change
-is the existing one: its Change-Id is kept, and its subject and body are user-owned, so they are
-never regenerated from the branch. The review targets the Change's own branch; when
+is the existing one: its Change-Id is kept, and its subject and body are user-owned, so pushes
+never regenerate them (only an explicit `sync --reset-text` does). The review targets the Change's own branch; when
 `branch-review.config` routes the new branch elsewhere, the target is pinned as after a
 [target change](#changing-the-target-from-the-change-page). From then on the Change behaves as
 one created by a push: `git fetch`, check the branch out, commit, push.
@@ -325,7 +325,8 @@ one created by a push: `git fetch`, check the branch out, commit, push.
 It refuses (409) a name that is not a source branch of the configuration, that exists or already
 had a review; a private Change (the branch would be readable by everyone who can read the ref);
 a Change that does not target an ordinary branch (`refs/meta/config`); a project whose submit
-type is `MERGE_ALWAYS` (Submit of a branch review refuses it); a Change whose current
+type is `MERGE_ALWAYS` (Submit of a branch review refuses it), or `MERGE_IF_NECESSARY` when the
+patch set is not based on the tip of its target (Submit would ask for a rebase); a Change whose current
 patch set is a merge, is not based on its target branch (for example stacked on another open
 Change, which a squash onto the target would include), or would not be synchronized if pushed
 (empty, or in conflict with the target); and a target that is currently eligible as a source

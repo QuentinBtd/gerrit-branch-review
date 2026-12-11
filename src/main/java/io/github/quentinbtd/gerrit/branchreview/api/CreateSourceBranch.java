@@ -62,7 +62,8 @@ import org.eclipse.jgit.revwalk.RevWalk;
  * "feature/x"}}: creates a source branch at the current patch set of an open Change that has none
  * (an ordinary Gerrit Change) and makes it the review of that branch, so that later pushes of the
  * branch add patch sets to this Change. The branch is created by Gerrit's Create Branch (its
- * permissions and validators apply). The commit message stays the user's: it is never regenerated.
+ * permissions and validators apply). The commit message stays the user's: pushes never regenerate
+ * it.
  */
 @Singleton
 public class CreateSourceBranch
@@ -200,6 +201,13 @@ public class CreateSourceBranch
             || !rw.isMergedInto(commit.getParent(0), rw.parseCommit(targetRef.getObjectId()))) {
           throw new ResourceConflictException(
               "the current patch set is a merge or is not based on " + target + "; rebase it");
+        }
+        // As SubmitGuard: this submit type only fast-forwards a branch review, so a patch set
+        // behind the target would be blocked at Submit as soon as it is attached.
+        if (changeDataFactory.create(notes).submitTypeRecord().type == SubmitType.MERGE_IF_NECESSARY
+            && !commit.getParent(0).equals(targetRef.getObjectId())) {
+          throw new ResourceConflictException(
+              "the current patch set is not based on the tip of " + target + "; rebase it");
         }
         tip = commit.copy();
         adopted = current.id();

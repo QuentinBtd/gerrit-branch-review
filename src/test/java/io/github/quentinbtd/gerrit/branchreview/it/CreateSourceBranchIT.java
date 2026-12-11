@@ -192,6 +192,18 @@ public class CreateSourceBranchIT extends AbstractBranchReviewIT {
   }
 
   @Test
+  public void asksForARebaseWhenSubmitWouldNotFastForward() throws Exception {
+    // MERGE_IF_NECESSARY (the default) only fast-forwards a branch review.
+    serverCommit("refs/heads/master", "moved.txt", "moved\n");
+    create(number, "feature/adopted").assertConflict();
+    assertThat(refValue(FEATURE)).isNull();
+    assertThat(linked(number)).isFalse();
+
+    setSubmitType(SubmitType.REBASE_IF_NECESSARY);
+    create(number, "feature/adopted").assertOK();
+  }
+
+  @Test
   public void needsGerritsCreatePermissionOnTheBranch() throws Exception {
     projectOperations
         .project(project)
