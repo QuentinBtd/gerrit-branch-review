@@ -5,7 +5,6 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended", ":dependencyDashboard", ":semanticCommits", ":disableRateLimiting"],
   "timezone": "Etc/UTC",
-  "schedule": ["before 6am on monday"],
   // Conventional Commit messages compatible with Release Please: dependency bumps use the
   // "deps" type (listed in the changelog), tooling-only bumps use "chore"/"ci".
   "semanticCommits": "enabled",

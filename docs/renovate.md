@@ -1,11 +1,11 @@
 # Dependency updates (self-hosted Renovate)
 
 The project runs its own Renovate bot from [`.github/workflows/renovate.yml`](../.github/workflows/renovate.yml)
-on a schedule (Mondays 03:23 UTC) and on demand. Dependabot is not used.
+on a schedule (daily, 03:23 UTC) and on demand. Dependabot is not used.
 
 ## Configuration split
 
-- [`.renovaterc.jsonc`](../.renovaterc.jsonc): repository policy (managers, grouping, schedule,
+- [`.renovaterc.jsonc`](../.renovaterc.jsonc): repository policy (managers, grouping,
   semantic commits, Gerrit series limits, post-upgrade task for Gerrit pins).
 - [`.github/renovate/bot-config.json5`](../.github/renovate/bot-config.json5): bot-only/global
   options: platform, `autodiscover: false`, the single allowed repository, `allowedCommands`.
