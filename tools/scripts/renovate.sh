@@ -10,7 +10,7 @@
 source "$(dirname "$0")/lib.sh"
 cd "${ROOT}"
 
-IMAGE="ghcr.io/renovatebot/renovate:44.145.1-full@sha256:2ead179919ff9cf3a2486a8667b26446138d1b9329823f674543a493afc3e1e4"
+IMAGE="ghcr.io/renovatebot/renovate:45.35.1-full@sha256:7cab7df70e4161ebee00541cd1d6fc428412b803b5a30e8f8a1a57cefa3bc067"
 command -v docker >/dev/null || die "docker is required for Renovate tasks"
 
 run_image() {
