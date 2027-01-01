@@ -10,8 +10,8 @@
   // Leave gitAuthor unset: Renovate detects the personal access token owner's identity.
   // Only the reviewed re-pinning scripts may run after an upgrade.
   allowedCommands: ['^python3 -I tools/scripts/pin_(gerrit|playwright)\\.py$'],
-  // Lock file updates run the tools Renovate installs itself (e.g. mise for mise.lock).
-  binarySource: 'install',
+  // binarySource is set through RENOVATE_BINARY_SOURCE (workflow and tools/scripts/renovate.sh):
+  // the -full image already defines that variable, which overrides this file.
   // Do not let repository config change these security-relevant global options.
   allowScripts: false,
   ignoreScripts: true,
