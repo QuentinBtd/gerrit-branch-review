@@ -53,6 +53,7 @@ case "${1:-}" in
     [[ "$1" == "dry-run" ]] && mode=(-e RENOVATE_DRY_RUN=lookup)
     docker run --rm -t --init -e LOG_LEVEL="${LOG_LEVEL:-info}" \
       -e RENOVATE_TOKEN -e RENOVATE_CONFIG_FILE=/config/bot-config.json5 \
+      -e RENOVATE_BINARY_SOURCE=install \
       -e RENOVATE_GIT_AUTHOR "${mode[@]}" \
       -v "${ROOT}/.github/renovate/bot-config.json5:/config/bot-config.json5:ro" \
       "${IMAGE}"

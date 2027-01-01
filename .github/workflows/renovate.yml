@@ -18,6 +18,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # The -full image sets this to "global", which wins over bot-config.json5 and leaves Renovate
+  # with the image's own, possibly too old, tools (e.g. mise older than .mise.toml's min_version).
+  RENOVATE_BINARY_SOURCE: install
+
 concurrency:
   group: renovate
   cancel-in-progress: false
