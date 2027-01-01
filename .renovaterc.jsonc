@@ -60,17 +60,6 @@
       "versioningTemplate": "semver"
     },
     {
-      // Browser image of the black-box UI check; integration/ui/package-lock.json pins the
-      // matching playwright-core (npm manager), grouped below so both move together.
-      "customType": "regex",
-      "description": "Playwright image pin in the black-box tests",
-      "managerFilePatterns": ["/^integration/blackbox\\.py$/"],
-      "matchStrings": ["\"mcr\\.microsoft\\.com/playwright:(?<currentValue>v[0-9.]+-noble)\"\\s*\"@(?<currentDigest>sha256:[a-f0-9]{64})\""],
-      "depNameTemplate": "mcr.microsoft.com/playwright",
-      "datasourceTemplate": "docker",
-      "versioningTemplate": "docker"
-    },
-    {
       // Minimum mise version in .mise.toml and the CI mise version (the mise-action "version"
       // input, which the github-actions manager does not track). Both move in one PR.
       "customType": "regex",
@@ -85,10 +74,15 @@
   ],
   "packageRules": [
     {
-      "description": "The UI check's image and playwright-core must stay on the same version.",
-      "matchPackageNames": ["mcr.microsoft.com/playwright", "playwright-core"],
+      "description": "The UI check's image must stay on playwright-core's version: re-pinned by the reviewed script.",
+      "matchPackageNames": ["playwright-core"],
       "groupName": "playwright",
-      "semanticCommitType": "test"
+      "semanticCommitType": "test",
+      "postUpgradeTasks": {
+        "commands": ["python3 -I tools/scripts/pin_playwright.py"],
+        "fileFilters": ["integration/blackbox.py"],
+        "executionMode": "branch"
+      }
     },
     {
       "description": "Wait two weeks before proposing new releases (supply-chain safety).",

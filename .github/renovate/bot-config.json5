@@ -8,8 +8,8 @@
   onboarding: false,
   requireConfig: 'required',
   // Leave gitAuthor unset: Renovate detects the personal access token owner's identity.
-  // Only the reviewed Gerrit re-pinning script may run after an upgrade.
-  allowedCommands: ['^python3 -I tools/scripts/pin_gerrit\\.py$'],
+  // Only the reviewed re-pinning scripts may run after an upgrade.
+  allowedCommands: ['^python3 -I tools/scripts/pin_(gerrit|playwright)\\.py$'],
   // Lock file updates run the tools Renovate installs itself (e.g. mise for mise.lock).
   binarySource: 'install',
   // Do not let repository config change these security-relevant global options.

@@ -6,7 +6,7 @@ on a schedule (daily, 03:23 UTC) and on demand. Dependabot is not used.
 ## Configuration split
 
 - [`.renovaterc.jsonc`](../.renovaterc.jsonc): repository policy (managers, grouping,
-  semantic commits, Gerrit series limits, post-upgrade task for Gerrit pins).
+  semantic commits, Gerrit series limits, post-upgrade tasks for Gerrit and Playwright pins).
 - [`.github/renovate/bot-config.json5`](../.github/renovate/bot-config.json5): bot-only/global
   options: platform, `autodiscover: false`, the single allowed repository, `allowedCommands`.
 - Workflow credentials: the repository Actions secret `RENOVATE_TOKEN` (a dedicated
@@ -27,6 +27,7 @@ image.
 | Bazel modules | `bazel-module` | |
 | Bazel version (`.bazelversion`) | `bazelisk` | kept below 9 |
 | Gerrit releases (`tools/gerrit-releases.json`) | regex (Maven) | one PR per series, never leaves its series; `pin_gerrit.py` recomputes tag commit, JAR checksums and image digest in the same branch (allowlisted command) |
+| `playwright-core` (`integration/ui`) | `npm` | `pin_playwright.py` moves the browser image in `integration/blackbox.py` to the same version in the same branch (allowlisted command) |
 | Renovate image in the local task | regex (Docker) | |
 | prek hooks | `pre-commit` | enabled explicitly (opt-in manager); built-in hooks have no revision, remote hook repos added later are covered |
 
@@ -44,8 +45,9 @@ lookups; they are marked "github-token-required" in the offline extraction only.
   release).
 - Gerrit: `allowedVersions` per series (`/^3\.14\.\d+$/` etc.). Adding/removing a series is a
   manual, reviewed change.
-- Post-upgrade commands are disabled except the single allowlisted, reviewed
-  `python3 -I tools/scripts/pin_gerrit.py`, restricted to `tools/gerrit-releases.json`.
+- Post-upgrade commands are disabled except two allowlisted, reviewed scripts:
+  `python3 -I tools/scripts/pin_gerrit.py`, restricted to `tools/gerrit-releases.json`, and
+  `python3 -I tools/scripts/pin_playwright.py`, restricted to `integration/blackbox.py`.
 - The bot runs only from scheduled/manual runs on `main` (trusted code); fork PRs never get its
   credentials.
 
